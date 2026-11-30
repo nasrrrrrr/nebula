@@ -785,6 +785,8 @@
   let lastSave = 0;
   window.addEventListener('message', (event) => {
     if (event.source === parent && event.data?.type === 'online-state') return applyParentState(event.data.settings);
+    // Nebula tools (sleep timer) can pause playback through the wrapper.
+    if (event.source === parent && event.data?.type === 'online-control' && ['pause', 'play', 'mute', 'unmute'].includes(event.data.action)) return send(event.data.action);
     if (event.source !== $('screen').contentWindow) return;
     const msg = event.data;
     if (!msg || msg.type !== 'PLAYER_EVENT' || !msg.data) return;

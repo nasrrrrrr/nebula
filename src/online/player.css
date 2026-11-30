@@ -61,10 +61,10 @@ svg path[d^="M8 5v14"], .i-pause path { fill: currentColor; stroke: none; }
 }
 .brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px; border-radius: 10px; }
 .mark { width: 34px; height: 34px; overflow: visible; }
-.mark-orbit { transform-origin: 32px 32px; animation: spin 14s linear infinite; }
-.mark-moon { transform-origin: 32px 32px; animation: spin 6s linear infinite; filter: drop-shadow(0 0 4px #c7d2fe); }
+.mark-moon { transform-origin: 32px 32px; animation: orbit 7s linear infinite; filter: drop-shadow(0 0 4px #c7d2fe); }
+@keyframes orbit { from { transform: scaleY(0.32) rotate(0deg) scaleY(3.125); } to { transform: scaleY(0.32) rotate(360deg) scaleY(3.125); } }
 .mark-core { transform-origin: 32px 32px; animation: pulse 4s var(--ease) infinite; }
-.brand:hover .mark-moon { animation-duration: 1.6s; }
+.brand:hover .mark-moon { animation-duration: 1.8s; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { transform: scale(0.86); opacity: 0.85; } }
 .word { font-weight: 700; font-size: 19px; letter-spacing: -0.02em; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }

@@ -250,7 +250,33 @@ function createWindow() {
     });
   }
 
-  if (IS_SMOKE) {
+  // NEBULA_SHOTS=<dir>: capture Home and the online player to PNGs, then quit (visual checks).
+  if (IS_SMOKE && process.env.NEBULA_SHOTS) {
+    const dir = process.env.NEBULA_SHOTS;
+    const shot = async (name) => fs.writeFileSync(path.join(dir, `${name}.png`), (await mainWindow.webContents.capturePage()).toPNG());
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    mainWindow.webContents.once('did-finish-load', async () => {
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        await wait(600);
+        await shot('0-splash');
+        await wait(2600);
+        await mainWindow.webContents.executeJavaScript('closeWizard(); setView("home");');
+        await wait(900);
+        await shot('1-home');
+        await mainWindow.webContents.executeJavaScript('openOnline({ id: "tt1300854", type: "movie" })');
+        await wait(7000);
+        await shot('2-online');
+        await mainWindow.webContents.executeJavaScript('closeOnline(); openCommands(); document.getElementById("command-search").value = ""');
+        await wait(800);
+        await shot('3-commands');
+        console.log('SHOTS_OK');
+      } catch (error) {
+        console.log('SHOTS_FAILED', error.message);
+      }
+      app.quit();
+    });
+  } else if (IS_SMOKE) {
     const smokeVideo = process.env.NEBULA_SMOKE_VIDEO || 'C:/smoke.mp4';
     mainWindow.webContents.once('did-finish-load', async () => {
       console.log('SMOKE: renderer loaded');

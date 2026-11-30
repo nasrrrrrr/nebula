@@ -9,8 +9,15 @@
     <title>Nebula</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="workspace.css" />
+    <link rel="stylesheet" href="polish.css" />
   </head>
   <body data-theme="dark">
+    <div id="splash" class="splash" aria-hidden="true">
+      <div class="splash-glow"></div>
+      <div class="splash-mark"></div>
+      <div class="splash-word">nebula</div>
+      <div class="splash-bar"><i></i></div>
+    </div>
     <div class="app">
       <aside class="sidebar">
         <div class="side-brand">
@@ -20,7 +27,7 @@
           <span class="brand-word">nebula</span>
         </div>
 
-        <button class="nav-item watch-nav" data-act="online-player" aria-label="Watch movies" title="Watch movies"><span data-icon="play"></span><span class="nav-text">Watch movies</span></button>
+        <button class="nav-item watch-nav" data-act="online-player" aria-label="Watch online" title="Watch online"><span data-icon="play"></span><span class="nav-text">Watch online</span></button>
         <nav class="nav" id="nav" aria-label="Browse"></nav>
 
         <div class="side-foot">
@@ -39,6 +46,7 @@
           </label>
 
           <div class="top-right">
+            <button class="sleep-chip" id="sleep-chip" title="Sleep timer · click to change" hidden><span data-icon="clock" data-size="14"></span><span>0:00</span></button>
             <button class="btn ghost command-trigger" data-act="commands" title="Commands (Ctrl+Shift+K)">
               <span data-icon="spark"></span> Commands
             </button>
@@ -66,6 +74,7 @@
     <section class="pedit" id="pedit" hidden></section>
     <section class="wizard" id="wizard" hidden></section>
     <section class="player" id="player" hidden></section>
+    <section class="online" id="online" aria-label="Online player" hidden></section>
     <dialog id="commands" class="workspace-dialog" aria-label="Commands">
       <header class="dialog-head">
         <span data-icon="search"></span>
@@ -92,5 +101,6 @@
     <script src="workspace.js"></script>
     <script src="collections.js"></script>
     <script src="app.js"></script>
+    <script src="polish.js"></script>
   </body>
 </html>

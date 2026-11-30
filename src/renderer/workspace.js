@@ -117,17 +117,22 @@ function runCommand(index) {
   handleAction({ dataset: command });
 }
 
+// Keys the online player may mirror into Nebula (per profile).
+const ONLINE_KEY = /^(vidsrc\.(sub\.(dsLang|url|label|lang)|rate|autoplay|autonext|provider|host|customHost|recent)|progress_(tt)?\d+(_\d+_\d+)?|last_(tt)?\d+)$/;
+
 function bindWorkspace() {
   window.addEventListener('message', event => {
-    const frame = document.querySelector('.online-shell iframe');
+    const frame = document.querySelector('#online iframe');
     if (!frame || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
     const prefix = 'online.' + state.activeProfileId + '.';
     if (event.data?.type === 'online-read') {
       const settings = {};
       for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) settings[key.slice(prefix.length)] = localStorage.getItem(key);
       frame.contentWindow.postMessage({type:'online-state',settings},event.origin);
-    } else if (event.data?.type === 'online-save' && /^(langs|sub|lang|label|rate|progress\.(movie|tv)\/(tt)?\d+(\/\d+\/\d+)?)$/.test(event.data.key)) {
-      localStorage.setItem(prefix + event.data.key, String(event.data.value).slice(0,4096));
+    } else if (event.data?.type === 'online-save' && ONLINE_KEY.test(event.data.key)) {
+      const value = String(event.data.value ?? '');
+      if (value) localStorage.setItem(prefix + event.data.key, value.slice(0, 20000));
+      else localStorage.removeItem(prefix + event.data.key);
     }
   });
   $('#command-search').addEventListener('input', renderCommands);

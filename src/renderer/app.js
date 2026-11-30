@@ -2048,7 +2048,7 @@ function detailHtml(rawItem) {
         </div>
 
         <div class="detail-actions">
-          ${item.tmdbId ? `<button class="btn ghost" data-act="online-player" data-id="${esc(item.tmdbId)}" data-type="${item.media === 'tv' ? 'tv' : 'movie'}">Online player</button>` : ''}
+          ${item.tmdbId ? `<button class="btn primary watch-now" data-act="online-player" data-id="${esc(item.tmdbId)}" data-type="${item.media === 'tv' ? 'tv' : 'movie'}">${icon('play', 15)} Watch now</button>` : ''}
           ${isFree && item.streamUrl
             ? `<button class="btn primary" data-act="play-free" data-id="${esc(item.id)}">
                  ${icon('play', 14)} ${progress ? 'Resume film' : 'Watch free'}</button>`

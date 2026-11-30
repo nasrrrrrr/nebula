@@ -1,0 +1,436 @@
+'use strict';
+
+/* Nebula polish layer, loaded after app.js and workspace.js:
+ *  - animated brand mark and launch splash
+ *  - sliding nav indicator, card spotlight / tilt, button ripples
+ *  - full-window online player (VidSrc / 2Embed) with Continue-watching rail
+ *  - tools: sleep timer, frame capture, watch stats, shortcuts sheet, surprise pick
+ */
+
+const BRAND_SVG = `<svg class="nebula-mark" viewBox="0 0 64 64" aria-hidden="true">
+  <defs>
+    <linearGradient id="nm-planet" x1=".15" y1=".1" x2=".85" y2=".95">
+      <stop offset="0" stop-color="#e0e7ff"/><stop offset=".4" stop-color="#a78bfa"/><stop offset=".75" stop-color="#7c3aed"/><stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+    <linearGradient id="nm-ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#c4b5fd"/><stop offset="1" stop-color="#f0abfc"/>
+    </linearGradient>
+    <clipPath id="nm-front"><rect x="-20" y="32" width="104" height="40"/></clipPath>
+  </defs>
+  <g transform="rotate(-22 32 32)">
+    <ellipse class="nm-ring-back" cx="32" cy="32" rx="25" ry="8" fill="none" stroke="url(#nm-ring)" stroke-width="2.4" opacity=".5"/>
+    <circle class="nm-planet" cx="32" cy="32" r="13" fill="url(#nm-planet)"/>
+    <g clip-path="url(#nm-front)"><ellipse cx="32" cy="32" rx="25" ry="8" fill="none" stroke="url(#nm-ring)" stroke-width="2.4"/></g>
+    <g class="nm-orbit"><circle cx="57" cy="32" r="2.6" fill="#fff"/></g>
+  </g>
+</svg>`;
+
+const polish = {
+  sleepTimer: 0,
+  sleepEnds: 0,
+  sleepTick: 0
+};
+
+const motionOk = () => !document.body.classList.contains('reduce-motion');
+
+/* ------------------------------------------------------------------ brand */
+
+function mountBrand() {
+  const mark = document.querySelector('.brand-mark');
+  if (mark) {
+    mark.innerHTML = BRAND_SVG;
+    mark.classList.add('animated');
+  }
+  const splash = document.getElementById('splash');
+  if (splash) splash.querySelector('.splash-mark').innerHTML = BRAND_SVG;
+}
+
+function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash || splash.classList.contains('gone')) return;
+  splash.classList.add('gone');
+  setTimeout(() => splash.remove(), 900);
+}
+
+/* ------------------------------------------------------------ nav ink */
+
+function syncNavInk() {
+  const side = document.querySelector('.sidebar');
+  if (!side) return;
+  let ink = side.querySelector('.nav-ink');
+  if (!ink) {
+    ink = document.createElement('span');
+    ink.className = 'nav-ink';
+    ink.setAttribute('aria-hidden', 'true');
+    side.append(ink);
+  }
+  const active = side.querySelector('.nav-item.active');
+  if (!active) {
+    ink.style.opacity = '0';
+    return;
+  }
+  const s = side.getBoundingClientRect();
+  const r = active.getBoundingClientRect();
+  ink.style.opacity = '1';
+  ink.style.height = `${r.height}px`;
+  ink.style.width = `${r.width}px`;
+  ink.style.transform = `translate(${r.left - s.left}px, ${r.top - s.top + side.scrollTop}px)`;
+}
+
+/* ------------------------------------------------ render hook (sync) */
+
+const baseRender = render;
+// Reassigning the global binding keeps every existing render() call working.
+render = function renderWithPolish() {
+  baseRender();
+  syncNavInk();
+  if (ui.view === 'home' && !ui.query.trim()) injectOnlineRail();
+};
+
+/* ------------------------------------------------ pointer effects */
+
+function bindPointerFx() {
+  document.addEventListener('pointermove', (event) => {
+    if (!motionOk()) return;
+    const tile = event.target.closest?.('.tile');
+    if (!tile) return;
+    const poster = tile.querySelector('.poster');
+    if (!poster) return;
+    const r = poster.getBoundingClientRect();
+    const x = (event.clientX - r.left) / r.width;
+    const y = (event.clientY - r.top) / r.height;
+    poster.style.setProperty('--mx', `${x * 100}%`);
+    poster.style.setProperty('--my', `${y * 100}%`);
+    poster.style.setProperty('--rx', `${(0.5 - y) * 7}deg`);
+    poster.style.setProperty('--ry', `${(x - 0.5) * 9}deg`);
+  }, { passive: true });
+  document.addEventListener('pointerout', (event) => {
+    const tile = event.target.closest?.('.tile');
+    if (!tile || tile.contains(event.relatedTarget)) return;
+    const poster = tile.querySelector('.poster');
+    poster?.style.setProperty('--rx', '0deg');
+    poster?.style.setProperty('--ry', '0deg');
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!motionOk()) return;
+    const button = event.target.closest?.('.btn, .nav-item, .command-result');
+    if (!button || button.disabled) return;
+    const r = button.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    const size = Math.max(r.width, r.height) * 2.2;
+    ripple.style.width = ripple.style.height = `${size}px`;
+    ripple.style.left = `${event.clientX - r.left - size / 2}px`;
+    ripple.style.top = `${event.clientY - r.top - size / 2}px`;
+    button.append(ripple);
+    setTimeout(() => ripple.remove(), 650);
+  });
+  window.addEventListener('resize', () => requestAnimationFrame(syncNavInk));
+}
+
+/* ======================================================== online player */
+
+function onlinePrefix() {
+  return `online.${state.activeProfileId}.`;
+}
+
+function onlineRecent() {
+  try {
+    const list = JSON.parse(localStorage.getItem(`${onlinePrefix()}vidsrc.recent`) || '[]');
+    return Array.isArray(list) ? list.filter((x) => x && x.id && x.title).slice(0, 16) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function openOnline({ id = '', type = 'movie', season = '', episode = '' } = {}) {
+  let base;
+  try {
+    base = await api.onlineUrl();
+  } catch {
+    base = null;
+  }
+  if (!base) return toast('Online playback is disabled (VIDSRC_ENABLED=false).', 'bad');
+  const url = new URL(base);
+  url.searchParams.set('profile', state.activeProfileId || 'default');
+  if (id) {
+    url.searchParams.set('id', id);
+    url.searchParams.set('type', type === 'tv' ? 'tv' : 'movie');
+    if (season && episode) {
+      url.searchParams.set('season', season);
+      url.searchParams.set('episode', episode);
+    }
+  }
+  const overlay = document.getElementById('online');
+  overlay.innerHTML = `
+    <header class="online-head">
+      <button class="btn ghost online-back" data-act="close-online" title="Back to your library (Esc)">${icon('back', 16)} Library</button>
+      <span class="online-spacer"></span>
+      <span class="online-hint">Esc to close</span>
+      <button class="icon-btn" data-act="close-online" aria-label="Close player">${icon('close', 18)}</button>
+    </header>
+    <iframe title="Online player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  overlay.querySelector('iframe').src = url.href;
+  overlay.hidden = false;
+  requestAnimationFrame(() => overlay.classList.add('open'));
+}
+
+function closeOnline() {
+  const overlay = document.getElementById('online');
+  if (!overlay || overlay.hidden) return;
+  overlay.classList.remove('open');
+  setTimeout(() => {
+    overlay.hidden = true;
+    overlay.innerHTML = '';
+    if (ui.view === 'home') render();
+  }, motionOk() ? 280 : 0);
+}
+
+function injectOnlineRail() {
+  const items = onlineRecent();
+  const page = document.querySelector('#view .page');
+  if (!items.length || !page || page.querySelector('.online-rail')) return;
+  const section = document.createElement('section');
+  section.className = 'online-rail';
+  section.innerHTML = `
+    <div class="section-head"><h2>Continue watching online</h2>
+      <button class="btn ghost" data-act="online-player">Open player ${icon('chevronRight', 13)}</button></div>
+    <div class="online-cards">${items.map((x, i) => {
+      const pct = x.progress && x.duration ? Math.min(100, (x.progress / x.duration) * 100) : 0;
+      const poster = x.poster ? String(x.poster).replace('/t/p/original/', '/t/p/w342/') : '';
+      return `<button class="online-card" data-act="online-resume" data-id="${esc(x.id)}" data-type="${esc(x.type)}"
+          data-season="${esc(x.season || '')}" data-episode="${esc(x.episode || '')}" style="--i:${i}">
+        <span class="oc-art">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy">` : ''}
+          <span class="oc-play">${icon('play', 16)}</span>${pct ? `<span class="oc-bar"><i style="width:${pct}%"></i></span>` : ''}</span>
+        <strong>${esc(x.title)}</strong><small>${x.season ? `S${esc(x.season)} · E${esc(x.episode)}` : 'Movie'}</small>
+      </button>`;
+    }).join('')}</div>`;
+  const anchor = page.querySelector('.home-shortcuts') || page.firstElementChild;
+  if (anchor?.nextSibling) page.insertBefore(section, anchor.nextSibling);
+  else page.append(section);
+}
+
+/* ============================================================== tools */
+
+function polishDialog(id, title, body) {
+  let dialog = document.getElementById(id);
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = id;
+    dialog.className = 'workspace-dialog polish-dialog';
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    document.body.append(dialog);
+  }
+  dialog.innerHTML = `<header class="dialog-head"><span class="release-icon">${icon('spark', 18)}</span>
+    <h2>${esc(title)}</h2><button class="icon-btn" data-act="polish-close" aria-label="Close">${icon('close')}</button></header>
+    <div class="polish-body">${body}</div>`;
+  if (!dialog.open) dialog.showModal();
+  return dialog;
+}
+
+/* --- sleep timer */
+
+function openSleepTimer() {
+  const active = polish.sleepEnds > Date.now();
+  const options = [15, 30, 45, 60, 90, 120];
+  polishDialog('sleep-dialog', 'Sleep timer', `
+    <p class="polish-copy">Pause playback after a while. Works for local videos and the online player.</p>
+    <div class="sleep-grid">${options.map((m) => `<button class="btn ghost" data-act="sleep-set" data-min="${m}">${m < 60 ? `${m} min` : `${m / 60} h${m % 60 ? ' 30' : ''}`}</button>`).join('')}</div>
+    ${active ? `<button class="btn primary" data-act="sleep-set" data-min="0">Cancel timer · ${Math.ceil((polish.sleepEnds - Date.now()) / 60000)} min left</button>` : ''}`);
+}
+
+function setSleep(minutes) {
+  clearTimeout(polish.sleepTimer);
+  clearInterval(polish.sleepTick);
+  polish.sleepEnds = 0;
+  const chip = document.getElementById('sleep-chip');
+  if (!minutes) {
+    chip.hidden = true;
+    toast('Sleep timer off');
+    return;
+  }
+  polish.sleepEnds = Date.now() + minutes * 60000;
+  const paint = () => {
+    const left = Math.max(0, polish.sleepEnds - Date.now());
+    chip.querySelector('span:last-child').textContent = formatClock(Math.round(left / 1000));
+  };
+  chip.hidden = false;
+  paint();
+  polish.sleepTick = setInterval(paint, 1000);
+  polish.sleepTimer = setTimeout(() => {
+    clearInterval(polish.sleepTick);
+    chip.hidden = true;
+    polish.sleepEnds = 0;
+    player.video?.pause();
+    document.querySelector('#online iframe')?.contentWindow?.postMessage({ type: 'online-control', action: 'pause' }, '*');
+    toast('Sleep timer: playback paused. Sleep well.');
+  }, minutes * 60000);
+  toast(`Pausing in ${minutes} minutes`);
+}
+
+/* --- frame capture */
+
+function captureFrame() {
+  const video = player.video;
+  if (!video || !video.videoWidth) return toast('Open a local video to capture a frame', 'bad');
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+      if (!blob) return toast('This video does not allow frame capture', 'bad');
+      const link = document.createElement('a');
+      const title = (player.item?.title || 'nebula').replace(/[^\w-]+/g, '-').slice(0, 40);
+      link.download = `${title}-${formatClock(video.currentTime).replace(/:/g, '-')}.png`;
+      link.href = URL.createObjectURL(blob);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+      toast('Frame captured');
+    }, 'image/png');
+  } catch {
+    toast('This video does not allow frame capture', 'bad');
+  }
+}
+
+/* --- watch stats */
+
+function openStats() {
+  const entries = Object.entries(state.progress || {}).filter(([, e]) => e && e.seconds > 0);
+  const seconds = entries.reduce((sum, [, e]) => sum + (Number(e.seconds) || 0), 0);
+  const finished = entries.filter(([, e]) => e.duration && e.seconds / e.duration > 0.92).length;
+  const online = onlineRecent();
+  const onlineSeconds = online.reduce((sum, x) => sum + (Number(x.progress) || 0), 0);
+  const tile = (value, label) => `<div class="stat"><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`;
+  const hours = (s) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 60)} min`);
+  polishDialog('stats-dialog', 'Your watch stats', `
+    <div class="stat-grid">
+      ${tile(hours(seconds + onlineSeconds), 'time watched')}
+      ${tile(entries.length + online.length, 'titles started')}
+      ${tile(finished, 'finished locally')}
+      ${tile((state.watchlist || []).length, 'on your watchlist')}
+      ${tile((state.files || []).length, 'local videos')}
+      ${tile((activeProfile()?.data?.lists || []).length, 'collections')}
+    </div>
+    <p class="polish-copy">Counted for ${esc(activeProfile()?.name || 'this profile')} on this computer. Nothing leaves your device.</p>`);
+}
+
+/* --- shortcuts */
+
+function openShortcuts() {
+  const rows = [
+    ['Ctrl K', 'Search'], ['Ctrl Shift K', 'Commands'], ['Alt ←', 'Back'], ['F11', 'Fullscreen window'], ['?', 'This sheet'],
+    ['Space / K', 'Play or pause (player)'], ['J / L', 'Seek 10 s'], ['↑ / ↓', 'Volume'], ['M', 'Mute'], ['C', 'Subtitles'],
+    ['P', 'Picture in picture'], ['S', 'Capture frame'], ['F', 'Fullscreen video'], ['Esc', 'Close player']
+  ];
+  polishDialog('keys-dialog', 'Keyboard shortcuts', `<dl class="keys-grid">${rows.map(([k, d]) => `<dt>${k.split(' ').map((x) => `<kbd>${esc(x)}</kbd>`).join('')}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`);
+}
+
+/* --- surprise */
+
+function surprisePick() {
+  const pool = [...store.trending, ...store.movies, ...store.series, ...store.topFilms, ...demoItems()]
+    .filter((x) => x && kidSafe(x));
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (!pick) return toast('Nothing to pick from yet', 'bad');
+  toast(`How about ${pick.title}?`);
+  openDetail(pick.id);
+}
+
+/* ------------------------------------------------- command palette hook */
+
+const baseCommandList = commandList;
+commandList = function commandListWithTools() {
+  const tools = [
+    { label: 'Watch online · browse movies and shows', icon: 'play', act: 'online-player' },
+    { label: 'Sleep timer', icon: 'clock', act: 'sleep-timer' },
+    { label: 'Capture video frame', icon: 'spark', act: 'capture-frame' },
+    { label: 'Watch stats', icon: 'layers', act: 'watch-stats' },
+    { label: 'Keyboard shortcuts', icon: 'spark', act: 'shortcuts' },
+    { label: 'Surprise me', icon: 'spark', act: 'surprise' },
+    { label: 'Check for updates', icon: 'refresh', act: 'check-update' }
+  ];
+  const rest = baseCommandList().filter((c) => c.act !== 'online-player');
+  return [...tools, ...rest];
+};
+
+const baseHandleAction = handleAction;
+handleAction = function handleActionWithTools(el) {
+  const d = el.dataset || {};
+  switch (d.act) {
+    case 'online-player':
+      return openOnline({ id: d.id || '', type: d.type || 'movie' });
+    case 'online-resume':
+      return openOnline({ id: d.id, type: d.type, season: d.season, episode: d.episode });
+    case 'close-online':
+      return closeOnline();
+    case 'sleep-timer':
+      return openSleepTimer();
+    case 'sleep-set':
+      document.getElementById('sleep-dialog')?.close();
+      return setSleep(Number(d.min));
+    case 'capture-frame':
+      return captureFrame();
+    case 'watch-stats':
+      return openStats();
+    case 'shortcuts':
+      return openShortcuts();
+    case 'surprise':
+      return surprisePick();
+    case 'polish-close':
+      return el.closest('dialog')?.close();
+    default:
+      return baseHandleAction(el);
+  }
+};
+
+function bindPolishKeys() {
+  document.addEventListener('keydown', (event) => {
+    const overlay = document.getElementById('online');
+    if (overlay && !overlay.hidden) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeOnline();
+      } else if (!document.querySelector('dialog[open]')) {
+        event.stopImmediatePropagation();
+      }
+      return;
+    }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (player.video && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      captureFrame();
+    } else if (event.key === '?' && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      openShortcuts();
+    }
+  }, true);
+}
+
+/* ------------------------------------------------------------------ boot */
+
+function bootPolish() {
+  mountBrand();
+  bindPointerFx();
+  bindPolishKeys();
+  const chip = document.getElementById('sleep-chip');
+  chip?.addEventListener('click', openSleepTimer);
+  const ready = () => setTimeout(() => {
+    hideSplash();
+    syncNavInk();
+  }, 450);
+  // app.js boot() renders once state loads; wait for the first page.
+  const started = Date.now();
+  const wait = () => {
+    if (document.querySelector('#view .page') || Date.now() - started > 6000) ready();
+    else requestAnimationFrame(wait);
+  };
+  wait();
+}
+
+bootPolish();

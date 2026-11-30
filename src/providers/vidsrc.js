@@ -87,7 +87,8 @@ function getSubtitleParams({ dsLang, subUrl, subLabel, subLang } = {}) {
   const out = {};
   const langs = parseLangs(dsLang);
   if (langs === undefined) throw badRequest('ds_lang accepts up to 3 comma-separated ISO 639 codes, or none');
-  if (langs && langs !== 'none') out.ds_lang = langs;
+  // 'none' matches no track, so the player starts with subtitles off.
+  if (langs) out.ds_lang = langs;
   const sub = checkSubUrl(subUrl);
   if (!sub.ok) throw badRequest(sub.error);
   if (sub.url) {

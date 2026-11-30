@@ -125,6 +125,8 @@ const MEDIA = { movie: 'movie', movies: 'movie', tv: 'tv', shows: 'tv' };
 async function catalog(parts, params) {
   const te = providers.twoEmbed;
   const page = positiveInt(params.get('page') || 1, 1000) || 1;
+  // /catalog/season/{id}/{n} is shorthand for /catalog/season/tv/{id}/{n}.
+  if (parts[0] === 'season' && parts.length === 3) parts = ['season', 'tv', parts[1], parts[2]];
   const [kind, rawMedia, rawId, rawSeason] = parts;
   const media = MEDIA[rawMedia];
   if (!media) return null;

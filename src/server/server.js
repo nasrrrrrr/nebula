@@ -26,7 +26,7 @@ const API = /^\/(play|availability|latest|ids|catalog|search|config)(\/|$)/;
 const PLAYER_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data:",
   "connect-src 'self' https:",
   "frame-src https:",

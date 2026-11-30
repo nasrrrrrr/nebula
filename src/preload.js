@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('nebula', {
     get: () => ipcRenderer.invoke('updates:get'),
     check: () => ipcRenderer.invoke('updates:check'),
     install: () => ipcRenderer.invoke('updates:install'),
+    download: () => ipcRenderer.invoke('updates:download'),
     onChange: (callback) => {
       ipcRenderer.on('updates:changed', (_event, status) => callback(status));
     }

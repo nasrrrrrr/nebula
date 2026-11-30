@@ -1,6 +1,14 @@
 'use strict';
 
 const releases = {
+  '2.2.0': [
+    'Watch online: a full player for movies and shows with VidSrc and 2Embed, trending, search and new episodes.',
+    'Subtitle control: a default-language priority list and your own .vtt or .srt files.',
+    'Resume where you stopped, Up next for series, speed, seek and mirror switching.',
+    'A new logo, a launch animation and smoother motion throughout.',
+    'New tools: sleep timer, frame capture, watch stats and a keyboard shortcuts sheet.',
+    'Updates from GitHub Releases or any HTTPS folder, including for the portable edition.'
+  ],
   '2.1.1': ['Browse recently added movies, search by title, and open the player directly from the sidebar.'],
   '2.1.0': ['Refined settings menus and playback speed selection.', 'An online player with subtitle preferences and resume.'],
   '2.0.1': ['A simpler layout with studio logos and a persistent Back button.', 'Improved search navigation, catalog key testing and folder playback.'],

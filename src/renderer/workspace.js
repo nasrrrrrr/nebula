@@ -195,7 +195,7 @@ function releaseSeen() {
 function renderReleaseBanner() {
   const banner = $('#release-banner');
   const { phase, version, percent } = updateStatus;
-  const active = ['downloading', 'ready', 'installing'].includes(phase);
+  const active = ['available', 'downloading', 'ready', 'installing'].includes(phase);
   const installed = !active && !releaseSeen();
   banner.hidden = !active && !installed;
   if (banner.hidden) {
@@ -205,7 +205,7 @@ function renderReleaseBanner() {
 
   const title = installed ? `What’s new in Nebula ${release.version}` : `Nebula ${version}`;
   const message = installed ? (release.notes[0] || 'Your update is installed.') :
-    { downloading: `Downloading update · ${percent}%`, ready: 'Update ready to install', installing: 'Restarting to install' }[phase];
+    { available: 'A new version is available to download', downloading: `Downloading update · ${percent}%`, ready: 'Update ready · installs on restart', installing: 'Restarting to install' }[phase];
   const key = installed ? `installed:${release.version}` : `${phase}:${version}`;
   if (banner.dataset.state === key) {
     if (phase === 'downloading') {
@@ -221,6 +221,7 @@ function renderReleaseBanner() {
     ${phase === 'downloading' ? `<progress max="100" value="${Number(percent) || 0}" aria-label="Update download progress"></progress>` : ''}
     ${installed ? '<button class="btn ghost" data-act="release-notes">Release notes</button>' : ''}
     ${phase === 'ready' ? '<button class="btn primary" data-act="install-update">Restart and update</button>' : ''}
+    ${phase === 'available' ? '<button class="btn primary" data-act="download-update">Download</button>' : ''}
     ${installed ? `<button class="icon-btn" data-act="dismiss-release" aria-label="Dismiss update banner">${icon('close')}</button>` : ''}`;
 }
 
@@ -234,13 +235,15 @@ function updateSettingsHtml() {
     }[updateStatus.reason],
     checking: 'Checking for updates…', current: 'You’re up to date.',
     downloading: `Downloading Nebula ${updateStatus.version} · ${updateStatus.percent}%`,
-    ready: `Nebula ${updateStatus.version} is ready to install.`, installing: 'Restarting to install…',
-    error: 'The update could not be completed. Try checking again.'
+    ready: `Nebula ${updateStatus.version} is ready. It installs when you restart or quit.`, installing: 'Restarting to install…',
+    available: `Nebula ${updateStatus.version} is available. Download the new portable build.`,
+    error: `The update could not be completed${updateStatus.message ? ` (${updateStatus.message})` : ''}. Try checking again.`
   }[phase];
   const disabled = ['unsupported', 'checking', 'downloading', 'installing'].includes(phase);
   return `<div class="set-row">
     <div class="set-copy"><strong>Software update</strong><span role="status">${esc(message)}</span></div>
     ${phase === 'ready' ? '<button class="btn primary" data-act="install-update">Restart and update</button>' :
+      phase === 'available' ? '<button class="btn primary" data-act="download-update">Download</button>' :
       `<button class="btn ghost" data-act="check-update" ${disabled ? 'disabled' : ''}>Check now</button>`}
   </div>`;
 }

@@ -379,6 +379,8 @@ handleAction = function handleActionWithTools(el) {
       return openShortcuts();
     case 'surprise':
       return surprisePick();
+    case 'download-update':
+      return api.updates.download?.();
     case 'polish-close':
       return el.closest('dialog')?.close();
     default:

@@ -11,7 +11,6 @@ const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { Readable } = require('node:stream');
-const http = require('node:http');
 const { registerUpdates } = require('./updates');
 
 const MEDIA_SCHEME = 'nebula-media';
@@ -647,44 +646,14 @@ async function tmdbRequest(route, params = {}, candidate = readState().prefs.tmd
 
 let embedServer = null;
 let embedPort = 0;
+let embedStarting = null;
 
-const onlineProvider = require('./providers/vidsrc');
-function startEmbedServer() {
-  if (embedServer) return Promise.resolve(embedPort);
+const { createServer: createOnlineServer, listen: listenOnline } = require('./server/server');
+const { vidsrcConfig } = require('./providers/config');
 
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((request, response) => {
-      const url = new URL(request.url, 'http://127.0.0.1');
-      if (onlineProvider.enabled && ['/player.html','/player.css','/player.js'].includes(url.pathname)) {
-        const name = url.pathname.slice(1);
-        response.writeHead(200, {
-          'Content-Type': {'player.html':'text/html','player.css':'text/css','player.js':'text/javascript'}[name],
-          'Content-Security-Policy': "default-src 'self'; connect-src 'self' https:; frame-src " + onlineProvider.host + " https://www.2embed.cc; object-src 'none'; base-uri 'none'"
-        });
-        response.end(fs.readFileSync(path.join(__dirname,'online',name)));
-        return;
-      }
-      if (/^\/(play|availability|latest|search)\//.test(url.pathname)) {
-        onlineProvider.route(url).then(data => {
-          response.writeHead(data ? 200 : 404, {'Content-Type':'application/json'});
-          response.end(JSON.stringify(data || {error:'Unknown route'}));
-        }).catch(() => {
-          response.writeHead(502, {'Content-Type':'application/json'});
-          response.end(JSON.stringify({error:'Provider unavailable'}));
-        });
-        return;
-      }
-      const match = /^\/trailer\/([A-Za-z0-9_-]{11})\/?$/.exec(url.pathname);
-
-      if (!match) {
-        response.writeHead(404, { 'Content-Type': 'text/plain' });
-        response.end('Not found');
-        return;
-      }
-
-      const key = match[1];
-      const origin = `http://127.0.0.1:${embedPort}`;
-      const body = `<!doctype html>
+function trailerPage(key) {
+  const origin = `http://127.0.0.1:${embedPort}`;
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -705,24 +674,46 @@ function startEmbedServer() {
   allowfullscreen></iframe>
 </body>
 </html>`;
-
-      response.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store'
-      });
-      response.end(body);
-    });
-
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      embedServer = server;
-      embedPort = server.address().port;
-      resolve(embedPort);
-    });
-  });
 }
 
-ipcMain.handle('online:url',async () => onlineProvider.enabled ? 'http://127.0.0.1:'+await startEmbedServer()+'/player.html?'+new URLSearchParams({ds_lang:process.env.VIDSRC_DEFAULT_DS_LANG || 'en',autoplay:process.env.VIDSRC_DEFAULT_AUTOPLAY || '0',autonext:process.env.VIDSRC_DEFAULT_AUTONEXT || '1'}) : null);
+function startEmbedServer() {
+  if (embedServer) return Promise.resolve(embedPort);
+  if (embedStarting) return embedStarting;
+  const server = createOnlineServer({
+    before(url, _request, response) {
+      const match = /^\/trailer\/([A-Za-z0-9_-]{11})\/?$/.exec(url.pathname);
+      if (!match) return false;
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      response.end(trailerPage(match[1]));
+      return true;
+    }
+  });
+  // A stable port keeps the player's origin (and its localStorage) the same across launches.
+  embedStarting = listenOnline(server, Number(process.env.NEBULA_PORT) || 47613).then((port) => {
+    embedServer = server;
+    embedPort = port;
+    return port;
+  }).finally(() => {
+    embedStarting = null;
+  });
+  return embedStarting;
+}
+
+ipcMain.handle('online:url', async () => {
+  let cfg;
+  try {
+    cfg = vidsrcConfig();
+  } catch {
+    return null;
+  }
+  const port = await startEmbedServer();
+  return `http://127.0.0.1:${port}/player.html?` + new URLSearchParams({
+    ds_lang: cfg.defaultDsLang,
+    autoplay: String(cfg.defaultAutoplay),
+    autonext: String(cfg.defaultAutonext),
+    vidsrc: cfg.enabled ? '1' : '0'
+  });
+});
 ipcMain.handle('trailer:embed', async (_event, key) => {
   if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(key)) {
     return { ok: false };

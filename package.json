@@ -7,6 +7,9 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "serve": "node scripts/serve.js",
+    "test": "node --test test/",
+    "test:live": "node --test test/live.test.js",
     "icon": "electron scripts/render-icon.js",
     "dist": "node scripts/build.js",
     "portable": "node scripts/build.js portable"

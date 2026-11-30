@@ -1,0 +1,22 @@
+'use strict';
+
+const releases = {
+  '2.1.1': ['Browse recently added movies, search by title, and open the player directly from the sidebar.'],
+  '2.1.0': ['Refined settings menus and playback speed selection.', 'An online player with subtitle preferences and resume.'],
+  '2.0.1': ['A simpler layout with studio logos and a persistent Back button.', 'Improved search navigation, catalog key testing and folder playback.'],
+  '2.0.0': [
+    'A cinema-style Home with original featured artwork and quicker access to your library.',
+    'Create personal collections and add films, series, or local videos from their detail pages.',
+    'Filter your local library by title, path, or file format and switch between grid and list views.',
+    'Customize the Home layout, sidebar, accent, motion, and default playback speed.',
+    'Follow update downloads in a new banner and see release highlights after restarting.'
+  ],
+  '1.1.0': [
+    'A redesigned home with featured titles and quicker access to your library.',
+    'A searchable command palette, custom collections, playback history, and a watchlist shuffle.',
+    'System theme, home layout and artwork controls, and smoother navigation.',
+    'Background update downloads for signed Windows releases.'
+  ]
+};
+
+if (typeof module !== 'undefined') module.exports = releases;

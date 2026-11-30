@@ -1,0 +1,66 @@
+{
+  "name": "nebula",
+  "version": "2.1.1",
+  "private": true,
+  "description": "Nebula - a quiet desktop media library",
+  "author": "Nebula",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron scripts/render-icon.js",
+    "dist": "node scripts/build.js",
+    "portable": "node scripts/build.js portable"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.nebula.desktop",
+    "productName": "Nebula",
+    "copyright": "Copyright © 2026 Nebula",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Nebula-Portable-${version}.exe",
+      "requestExecutionLevel": "user",
+      "useZip": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nebula",
+      "artifactName": "Nebula-Setup-${version}.exe"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

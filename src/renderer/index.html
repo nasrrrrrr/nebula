@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org https://archive.org https://*.archive.org; media-src nebula-media: blob: https://archive.org https://*.archive.org; font-src 'self' data:; connect-src 'self'; frame-src http://127.0.0.1:* https://www.youtube-nocookie.com"
+    />
+    <title>Nebula</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="workspace.css" />
+  </head>
+  <body data-theme="dark">
+    <div class="app">
+      <aside class="sidebar">
+        <div class="side-brand">
+          <span class="brand-mark">
+            <img src="../../assets/icon.png" width="32" height="32" alt="" />
+          </span>
+          <span class="brand-word">nebula</span>
+        </div>
+
+        <button class="nav-item watch-nav" data-act="online-player" aria-label="Watch movies" title="Watch movies"><span data-icon="play"></span><span class="nav-text">Watch movies</span></button>
+        <nav class="nav" id="nav" aria-label="Browse"></nav>
+
+        <div class="side-foot">
+          <nav class="nav" id="nav-foot" aria-label="Settings"></nav>
+          <div class="side-status" id="side-status"></div>
+        </div>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <button id="global-back" class="icon-btn" data-act="back" data-icon="back" title="Back (Alt+Left)" aria-label="Back" disabled></button>
+          <label class="search">
+            <span class="search-icon" data-icon="search" data-size="15"></span>
+            <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search Nebula" placeholder="Search Nebula" />
+            <kbd id="search-kbd">Ctrl K</kbd>
+          </label>
+
+          <div class="top-right">
+            <button class="btn ghost command-trigger" data-act="commands" title="Commands (Ctrl+Shift+K)">
+              <span data-icon="spark"></span> Commands
+            </button>
+            <button class="profile-btn" id="profile-btn" data-act="profile-menu" title="Switch profile">
+              <span class="avatar avatar-sm" id="avatar-chip"></span>
+            </button>
+            <button class="icon-btn" id="theme-toggle" data-act="theme-toggle" data-icon="sun" title="Toggle theme"></button>
+            <div class="winctl">
+              <button class="win-btn" data-act="win-min" data-icon="min" data-size="14" title="Minimize"></button>
+              <button class="win-btn" data-act="win-max" data-icon="max" data-size="13" title="Maximize"></button>
+              <button class="win-btn close" data-act="win-close" data-icon="close" data-size="14" title="Close"></button>
+            </div>
+          </div>
+        </header>
+
+        <aside id="release-banner" class="release-banner" aria-label="Nebula updates" hidden></aside>
+        <main class="view" id="view"></main>
+      </div>
+    </div>
+
+    <aside class="pmenu" id="pmenu" hidden></aside>
+    <section class="detail" id="detail" hidden></section>
+    <section class="trailer" id="trailer" hidden></section>
+    <section class="profiles" id="profiles" hidden></section>
+    <section class="pedit" id="pedit" hidden></section>
+    <section class="wizard" id="wizard" hidden></section>
+    <section class="player" id="player" hidden></section>
+    <dialog id="commands" class="workspace-dialog" aria-label="Commands">
+      <header class="dialog-head">
+        <span data-icon="search"></span>
+        <input id="command-search" type="search" placeholder="Find a command" aria-label="Find a command" autocomplete="off" />
+        <button class="icon-btn" data-act="close-commands" data-icon="close" aria-label="Close commands"></button>
+      </header>
+      <div id="command-results" class="command-results"></div>
+    </dialog>
+    <dialog id="release-notes" class="workspace-dialog" aria-labelledby="release-title"></dialog>
+    <dialog id="collection-editor" class="workspace-dialog" aria-labelledby="collection-editor-title"></dialog>
+
+    <div class="drop" id="drop" hidden>
+      <div class="drop-inner">
+        <span data-icon="play" data-size="22"></span>
+        <strong>Drop to play</strong>
+        <span>MP4 · MKV · WebM · MOV · AVI</span>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <script src="../catalog.js"></script>
+    <script src="../freefilms.js"></script>
+    <script src="workspace.js"></script>
+    <script src="collections.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

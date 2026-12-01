@@ -44,33 +44,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - uses: actions/upload-artifact@v5
-        with:
-          name: nebula-${{ matrix.platform }}
-          if-no-files-found: error
-          path: |
-            dist/*/*.exe
-            dist/*/*.dmg
-            dist/*/*.AppImage
-            dist/*/*.deb
-            dist/*/*.blockmap
-            dist/*/latest*.yml
-
-  release:
-    needs: build
-    # Publish whatever built: a slow or failed Mac runner must not hold back
-    # Windows and Linux. Re-running the Mac job later adds its files.
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/download-artifact@v5
-        with:
-          path: out
-          merge-multiple: true
-
-      - name: Publish release
+      # Each platform publishes its own files as soon as it is built, so a
+      # Mac runner stuck in GitHub's queue never holds back Windows or Linux.
+      - name: Publish to the release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -78,10 +55,9 @@ jobs:
           tag="v$version"
           changes=$(node -p "(require('./src/releases.js')['$version'] || []).map(n => '- ' + n).join('\n')")
           notes=$(printf 'Made by Nasr.\n\n**Download:** Windows `Nebula-Setup-%s.exe` (installs in one click) or `Nebula.exe` (no install), Mac `.dmg` (arm64 = Apple silicon, x64 = Intel), Linux `.AppImage` or `.deb`. You do not need the Source code files.\n\n%s\n' "$version" "$changes")
-          find out -type f | sort
-          files=$(find out -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' -o -name 'latest*.yml' \))
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" $files --clobber
-          else
-            gh release create "$tag" $files --title "Nebula $version" --notes "$notes" --latest
-          fi
+          files=$(find dist -maxdepth 2 -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' -o -name 'latest*.yml' \))
+          echo "$files"
+          # Whichever platform finishes first creates the release; the others add to it.
+          gh release create "$tag" --title "Nebula $version" --notes "$notes" --latest 2>/dev/null || true
+          for i in 1 2 3 4 5; do gh release view "$tag" >/dev/null 2>&1 && break; sleep 5; done
+          gh release upload "$tag" $files --clobber

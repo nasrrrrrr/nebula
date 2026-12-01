@@ -1,6 +1,13 @@
 'use strict';
 
 const releases = {
+  '2.7.1': [
+    'Nebula always opens on Watch: the old Home page no longer appears after switching profiles or going back.',
+    'Anime is back as its own tab, with series and films.',
+    'Kids mode has one calm palette, and only shows that are really for kids (no more adult cartoons or quiz shows).',
+    'A series and a film with the same name no longer show up as two cards.',
+    'Posters never stay invisible if a picture is slow to load.'
+  ],
   '2.7.0': [
     'Kids profiles get their own Watch screen: brighter, rounder, with only family, animation and kids titles. Grown-up films do not show up, not even in search.',
     'Choose which part of a photo becomes your profile picture: drag and zoom in a round preview.',

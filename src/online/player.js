@@ -282,9 +282,12 @@
       if (!x) continue;
       const k = itemKey(x);
       const alt = `${mediaOf(x)}:${titleOf(x).toLowerCase()}|${yearOf(x)}`;
-      if (seen.has(k) || seen.has(alt)) continue;
+      // A series and a film with the same name look like the same card twice.
+      const name = `name:${titleOf(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
+      if (seen.has(k) || seen.has(alt) || seen.has(name)) continue;
       seen.add(k);
       seen.add(alt);
+      seen.add(name);
       out.push(x);
     }
     return out;
@@ -294,8 +297,9 @@
    * only, never horror, thrillers, crime or war. Titles without genres are
    * left out rather than guessed. */
   const KIDS = query.get('kids') === '1';
-  const KIDS_YES = /animation|family|kids/i;
-  const KIDS_NO = /horror|thriller|crime|\bwar\b/i;
+  // Must be tagged Family or Kids (Animation alone also covers adult cartoons).
+  const KIDS_YES = /family|kids/i;
+  const KIDS_NO = /horror|thriller|crime|\bwar\b|reality|talk|news|soap/i;
   function kidsSafe(x) {
     const genres = (x?.genres || []).map((g) => (typeof g === 'string' ? g : g?.name || '')).join(', ');
     return Boolean(genres) && KIDS_YES.test(genres) && !KIDS_NO.test(genres);
@@ -571,6 +575,17 @@
       } else if (tab === 'upcoming') {
         const data = await api('/catalog/upcoming/movie');
         items = (data.results || []).map((x) => ({ ...x, media: 'movie', soon: true }));
+      } else if (tab === 'anime') {
+        // Anime: Japanese animation, series and films mixed.
+        const extra = KIDS ? '&kids=1' : '';
+        const [tvPage, filmPage] = await Promise.all([
+          api(`/discover/tv?anime=1&page=${page}${extra}`).catch(() => ({ results: [] })),
+          api(`/discover/movie?anime=1&page=${page}${extra}`).catch(() => ({ results: [] }))
+        ]);
+        const a = tvPage.results || [];
+        const b = filmPage.results || [];
+        for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) items.push(a[i]); if (b[i]) items.push(b[i]); }
+        pages = Math.max(tvPage.total_pages || 1, filmPage.total_pages || 1);
       } else if (S.genre || KIDS) {
         // Movies / Series by genre (TMDB discover); kids always browse their own catalogue.
         const data = await api(`/discover/${tab}?${new URLSearchParams({ ...(S.genre ? { genre: S.genre } : {}), ...(KIDS ? { kids: '1' } : {}), page })}`);
@@ -591,12 +606,12 @@
       $('gridHead').hidden = false;
       const genreName = S.genre ? $('tabGenres').querySelector('.active')?.textContent : '';
       $('shelfTitle').textContent = genreName ? `${genreName} ${tab === 'tv' ? 'series' : 'movies'}`
-        : { movie: 'Trending movies', tv: 'Trending series', upcoming: 'Coming soon', continue: 'My list' }[tab];
+        : { movie: 'Trending movies', tv: 'Trending series', anime: 'Anime', upcoming: 'Coming soon', continue: 'My list' }[tab];
       $('windowChips').hidden = !['movie', 'tv'].includes(tab) || Boolean(S.genre);
       if (!append) paintTabGenres(tab);
       $('cards').insertAdjacentHTML('beforeend', items.map((x, i) => cardHtml(x, i)).join(''));
       $('more').hidden = tab === 'continue' || page >= S.pages;
-      if (!append && (tab === 'movie' || tab === 'tv')) setHero(items.slice(0, 6));
+      if (!append && ['movie', 'tv', 'anime'].includes(tab)) setHero(items.filter((x) => x.backdrops?.length).slice(0, 6));
       else if (!append) $('hero').hidden = true;
       if (!items.length) $('catalogStatus').textContent = tab === 'continue' ? 'Your list is empty. Open a title and choose My list to save it here.' : 'No titles found.';
     } catch (error) {
@@ -2047,6 +2062,8 @@
     if (img.complete && img.naturalWidth) return;
     img.classList.add('m-wait');
     const done = () => { img.classList.remove('m-wait'); if (img.naturalWidth) img.classList.add('m-shown'); };
+    // Never leave a picture invisible if its load event is missed.
+    setTimeout(() => img.classList.remove('m-wait'), 4000);
     img.addEventListener('load', done, { once: true });
     img.addEventListener('error', done, { once: true });
   };

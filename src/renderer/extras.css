@@ -194,3 +194,19 @@ body.kids-profile .shell-side .shell-nav button.active { color: #1a1300; }
 
 /* The launch screen sits above everything, the profile picker included. */
 .splash { z-index: 2147483000 !important; }
+
+/* The old Home page never shows: Watch opens over it. */
+body.shell #view > .page.home { visibility: hidden; }
+
+/* Kids profiles: one palette (warm yellow on deep blue) instead of the app accent. */
+body.kids-profile {
+  --accent: #ffd23f;
+  --accent-ink: #1a1300;
+  --bg: #0b1030;
+  --surface: #141a45;
+  --surface-2: #1b2257;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+}
+body.kids-profile .kids-tag { background: rgba(255, 210, 63, 0.16); color: #ffd23f; }
+body.kids-profile .shell-side .shell-nav button:hover { background: rgba(255, 255, 255, 0.08); }

@@ -368,6 +368,12 @@ render = function renderWithExtras() {
   renderBeforeExtras();
   try {
     document.body.classList.toggle('kids-profile', Boolean(activeProfile()?.kids));
+    // The old Home page is gone: Watch is home. Anything that lands on
+    // "home" (a profile switch, unlocking, going back) opens Watch instead.
+    if (ui.view === 'home' && !ui.query.trim() && !ui.detail && !document.getElementById('splash')
+      && document.getElementById('online')?.hidden && !document.body.classList.contains('locked')) {
+      setTimeout(() => { if (ui.view === 'home' && document.getElementById('online').hidden) openOnline(); }, 0);
+    }
     if (ui.view === 'settings' && !ui.query.trim()) tabbedSettings();
     if (ui.view === 'history' && !ui.query.trim()) historyPage();
   } catch (error) {
@@ -469,5 +475,16 @@ switchProfile = async function switchProfileAndWatch(id) {
     closeOnline();
     if (wasOpen || state.prefs.startInWatch !== false) setTimeout(() => openOnline(), 380);
   }
+  return result;
+};
+
+// Closing Watch while "home" is underneath would leave an empty page: Watch is home.
+const closeOnlineBase = closeOnline;
+closeOnline = function closeOnlineToHome(...args) {
+  const result = closeOnlineBase(...args);
+  setTimeout(() => {
+    if (ui.view === 'home' && !ui.query.trim() && !ui.detail && !document.body.classList.contains('locked')
+      && document.getElementById('online').hidden) openOnline();
+  }, 420);
   return result;
 };

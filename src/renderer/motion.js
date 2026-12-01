@@ -20,6 +20,7 @@
     };
     img.addEventListener('load', done, { once: true });
     img.addEventListener('error', done, { once: true });
+    setTimeout(() => img.classList.remove('m-wait'), 4000);
   }
 
   function scan(root) {

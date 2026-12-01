@@ -330,8 +330,8 @@ body.kids .bar .tabs::before {
   margin: 0 6px 0 4px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ffd23f, #ff7ac8);
-  color: #1a1300;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffd23f;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -355,3 +355,8 @@ body.theater .cinema { animation-fill-mode: backwards; }
 body.theater #watch, body.theater .cinema, body.theater main { transform: none !important; filter: none !important; }
 body.theater { overflow: hidden; }
 body.theater .bar { display: none; }
+
+/* Kids: the shell around the Watch screen uses the same deep blue. */
+body.kids .bar .tabs { background: rgba(11, 16, 48, 0.55); }
+body.kids .rail-nav .rail-arrow:hover { background: #ffd23f; color: #1a1300; }
+body.kids .list-btn.on { background: #ffd23f; color: #1a1300; border-color: #ffd23f; }

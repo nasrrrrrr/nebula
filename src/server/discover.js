@@ -110,11 +110,18 @@ async function discover(media, query) {
     if (!id) return { enabled: true, results: [] };
     params.with_genres = id;
   }
+  if (query.get('anime') === '1') {
+    params.with_genres = params.with_genres ? `${params.with_genres},16` : '16';
+    params.with_original_language = 'ja';
+    params['vote_count.gte'] = 60;
+  }
   if (query.get('kids') === '1') {
     // Kids: animation, family or kids titles, rated for children, none of the grown-up genres.
-    const base = media === 'tv' ? '10762|16|10751' : '16|10751';
+    // Series: TMDB's Kids genre only (plain "Animation" lets in shows like
+    // American Dad). Films: animation or family, rated PG or lower.
+    const base = media === 'tv' ? '10762' : '16|10751';
     params.with_genres = params.with_genres ? `${params.with_genres},${base}` : base;
-    params.without_genres = media === 'tv' ? '80,10768,9648,10766,10767' : '27,53,80,10752';
+    params.without_genres = media === 'tv' ? '80,10768,9648,10763,10764,10766,10767' : '27,53,80,10752';
     if (media === 'movie') {
       params.certification_country = 'US';
       params['certification.lte'] = 'PG';

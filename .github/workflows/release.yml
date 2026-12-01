@@ -54,7 +54,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           tag="v$version"
           changes=$(node -p "(require('./src/releases.js')['$version'] || []).map(n => '- ' + n).join('\n')")
-          notes=$(printf 'Made by Nasr.\n\n**Download:** Windows `Nebula-Setup-%s.exe` (installs in one click) or `Nebula.exe` (no install), Mac `.dmg` (arm64 = Apple silicon, x64 = Intel), Linux `.AppImage` or `.deb`. You do not need the Source code files.\n\n%s\n' "$version" "$changes")
+          notes=$(printf 'Made by Nasr.\n\n**Download:** Windows `Nebula-Setup-%s.exe` (installs in one click), Mac `.dmg` (arm64 = Apple silicon, x64 = Intel), Linux `.AppImage` or `.deb`. You do not need the Source code files.\n\n%s\n' "$version" "$changes")
           files=$(find dist -maxdepth 2 -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' -o -name 'latest*.yml' \))
           echo "$files"
           # Whichever platform finishes first creates the release; the others add to it.

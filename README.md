@@ -8,8 +8,7 @@ Made by **Nasr** ([@nasrrrrrr](https://github.com/nasrrrrrr)). Nebula is my own 
 
 | Your computer | Download |
 | --- | --- |
-| Windows (easiest) | `Nebula-Setup-<version>.exe`: double-click it and Nebula installs and opens. It adds Start-menu and desktop shortcuts and updates itself. |
-| Windows (no install) | `Nebula.exe`: one file you can keep anywhere. Run it and it keeps itself up to date. |
+| Windows | `Nebula-Setup-<version>.exe`: double-click it and Nebula installs and opens. It adds Start-menu and desktop shortcuts and updates itself. |
 | Mac (Apple silicon) | `Nebula-<version>-mac-arm64.dmg` |
 | Mac (Intel) | `Nebula-<version>-mac-x64.dmg` |
 | Linux | `Nebula-<version>-linux-x86_64.AppImage` (updates itself) or the `.deb` |
@@ -31,7 +30,7 @@ Nebula is a minimal desktop app for Windows, macOS and Linux for watching films 
 
 ## Installing
 
-- **Windows:** double-click `Nebula-Setup-<version>.exe` and Nebula installs itself and opens. Or keep `Nebula.exe` anywhere and double-click it. If Windows SmartScreen warns about an unknown app, choose More info, then Run anyway.
+- **Windows:** double-click `Nebula-Setup-<version>.exe` and Nebula installs itself and opens. If Windows SmartScreen warns about an unknown app, choose More info, then Run anyway.
 - **Mac:** open the `.dmg` and drag Nebula to Applications. The first time, right-click Nebula and choose Open. Nebula tells you when a new version is out.
 - **Linux:** for the AppImage, run `chmod +x Nebula-*.AppImage`, then start it. For the .deb, run `sudo apt install ./Nebula-*.deb`.
 
@@ -50,7 +49,7 @@ npm test
 npm run dist
 ```
 
-`npm run dist` builds for the computer you're on, into `dist/<version>/`: `Nebula.exe` on Windows, `.dmg` files on a Mac, `.AppImage` and `.deb` on Linux. `npm run test:ui` and `npm run test:live` run the player UI and live API tests.
+`npm run dist` builds for the computer you're on, into `dist/<version>/`: `Nebula-Setup-<version>.exe` on Windows, `.dmg` files on a Mac, `.AppImage` and `.deb` on Linux. `npm run test:ui` and `npm run test:live` run the player UI and live API tests.
 
 ## Release an update
 

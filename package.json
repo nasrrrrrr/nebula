@@ -1,6 +1,6 @@
 {
   "name": "nebula",
-  "version": "2.7.1",
+  "version": "2.7.2",
   "private": true,
   "description": "Nebula - a quiet desktop media library",
   "author": "Nasr",
@@ -43,19 +43,8 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
       ]
-    },
-    "portable": {
-      "artifactName": "Nebula.exe",
-      "requestExecutionLevel": "user",
-      "useZip": true
     },
     "mac": {
       "icon": "build/icon.png",

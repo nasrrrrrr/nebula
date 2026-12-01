@@ -4,7 +4,7 @@
  * Build Nebula.
  *
  *   npm run dist            this computer's platform
- *   npm run dist:win        Windows: Nebula-Setup-<version>.exe and a portable Nebula.exe
+ *   npm run dist:win        Windows: Nebula-Setup-<version>.exe
  *   npm run dist:mac        macOS: .dmg for Intel and Apple silicon (build on a Mac)
  *   npm run dist:linux      Linux: .AppImage and .deb (build on Linux)
  *
@@ -53,7 +53,7 @@ function feedConfig() {
 }
 
 const PLATFORMS = {
-  win: () => Platform.WINDOWS.createTarget(['nsis', 'portable']),
+  win: () => Platform.WINDOWS.createTarget(['nsis']),
   // Both chips: Intel (x64) and Apple silicon (arm64).
   mac: () => Platform.MAC.createTarget(['dmg'], Arch.x64, Arch.arm64),
   linux: () => Platform.LINUX.createTarget(['AppImage', 'deb'])

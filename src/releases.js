@@ -1,6 +1,12 @@
 'use strict';
 
 const releases = {
+  '2.7.2': [
+    'Nebula checks for updates when it opens and every hour after that.',
+    'Updates install by themselves: straight away when nothing is playing, or as soon as your film stops. Nebula reopens on the new version.',
+    'Windows downloads are now just the one-click installer.',
+    'Mac: a download for Intel Macs as well as Apple silicon.'
+  ],
   '2.7.1': [
     'Nebula always opens on Watch: the old Home page no longer appears after switching profiles or going back.',
     'Anime is back as its own tab, with series and films.',

@@ -3,8 +3,9 @@
 /**
  * Auto-updates from GitHub Releases (or any static HTTPS feed).
  *
- * Nebula checks every time it starts, then every 4 hours and when the window
- * regains focus after an hour. How an update lands depends on the build:
+ * Nebula checks every time it starts and then every hour. A downloaded update
+ * installs by itself and Nebula reopens on the new version: straight away when
+ * nothing is playing, otherwise as soon as the film stops (extras.js). How an update lands depends on the build:
  *
  *   full  Windows installer (NSIS) and Linux AppImage: electron-updater
  *         downloads in the background and installs on restart or quit.
@@ -26,7 +27,7 @@ const selfUpdate = require('./self-update');
 const { compareVersions, parseLatestYml, pickAsset } = require('./update-utils');
 
 const FIRST_CHECK_MS = 1500;
-const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
+const CHECK_EVERY_MS = 60 * 60 * 1000;
 const FOCUS_RECHECK_MS = 60 * 60 * 1000;
 
 function readFeed() {
@@ -197,7 +198,8 @@ function registerUpdates(getWindow, readState) {
     publish('installing', { version: status.version });
     try {
       if (updater) {
-        updater.quitAndInstall(false, true);
+        // Silent install, then Nebula starts again on the new version.
+        updater.quitAndInstall(true, true);
       } else if (selfUpdate.applyStaged({ relaunch: true })) {
         app.quit();
       } else {

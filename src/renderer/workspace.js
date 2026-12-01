@@ -205,7 +205,7 @@ function renderReleaseBanner() {
 
   const title = installed ? `What’s new in Nebula ${release.version}` : `Nebula ${version}`;
   const message = installed ? (release.notes[0] || 'Your update is installed.') :
-    { available: 'A new version is available to download', downloading: `Downloading update · ${percent}%`, ready: 'Update ready · installs on restart', installing: 'Restarting to install' }[phase];
+    { available: 'A new version is available to download', downloading: `Downloading update · ${percent}%`, ready: 'Update ready · installs when nothing is playing', installing: 'Restarting to install' }[phase];
   const key = installed ? `installed:${release.version}` : `${phase}:${version}`;
   if (banner.dataset.state === key) {
     if (phase === 'downloading') {
@@ -234,7 +234,7 @@ function updateSettingsHtml() {
     }[updateStatus.reason],
     checking: 'Checking for updates…', current: 'You’re up to date.',
     downloading: `Downloading Nebula ${updateStatus.version} · ${updateStatus.percent}%`,
-    ready: `Nebula ${updateStatus.version} is ready. It installs when you restart or quit.`, installing: 'Restarting to install…',
+    ready: `Nebula ${updateStatus.version} is ready. It installs by itself when nothing is playing.`, installing: 'Restarting to install…',
     available: `Nebula ${updateStatus.version} is available. Download it to update.`,
     error: `The update could not be completed${updateStatus.message ? ` (${updateStatus.message})` : ''}. Try checking again.`
   }[phase];

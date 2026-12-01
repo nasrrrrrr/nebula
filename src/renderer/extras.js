@@ -488,3 +488,29 @@ closeOnline = function closeOnlineToHome(...args) {
   }, 420);
   return result;
 };
+
+/* ============================================================ auto-update
+ * A downloaded update installs by itself: right away when nothing is playing,
+ * otherwise once the film stops. Nebula restarts on the new version. */
+let updateCountdown = 0;
+function installWhenIdle(status) {
+  if (status?.phase !== 'ready' || state?.prefs?.autoUpdates === false) return;
+  clearTimeout(updateCountdown);
+  const tryInstall = () => {
+    const watching = document.body.classList.contains('theater') || (player?.video && !player.video.paused);
+    if (watching) {
+      updateCountdown = setTimeout(tryInstall, 15000);
+      return;
+    }
+    toast(`Updating Nebula to ${status.version || 'the newest version'}…`);
+    updateCountdown = setTimeout(() => {
+      if (document.body.classList.contains('theater')) return tryInstall();
+      // Save first, then install and restart.
+      Promise.resolve(persistNow({ required: true })).catch(() => {})
+        .finally(() => api.updates.install().catch(() => {}));
+    }, 4000);
+  };
+  tryInstall();
+}
+api.updates.onChange(installWhenIdle);
+api.updates.get().then((r) => installWhenIdle(r?.status)).catch(() => {});

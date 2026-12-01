@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('nebula', {
   getState: () => ipcRenderer.invoke('state:get'),
   saveState: (next) => ipcRenderer.invoke('state:set', next),
+  resetAll: () => ipcRenderer.invoke('app:reset'),
 
   addFolder: () => ipcRenderer.invoke('lib:add-folder'),
   scanLibrary: (folders) => ipcRenderer.invoke('lib:scan', folders),

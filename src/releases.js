@@ -1,6 +1,9 @@
 'use strict';
 
 const releases = {
+  '2.8.1': [
+    'Start fresh (Settings → Data): delete every profile, list, history and setting on this PC and open Nebula like a new install. Downloaded films are kept.'
+  ],
   '2.8.0': [
     'Movies and Series show every title in one long list, with dropdowns for genre, year, streaming service, rating and order. After one Load more, it keeps loading as you scroll.',
     'The billboard plays the trailer after two seconds, with a sound button.',

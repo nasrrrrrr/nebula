@@ -224,3 +224,12 @@ body.kids-profile .m-pill { background: #ffcf33; }
 body.kids-profile .shell-side .shell-nav button.active { color: #1d1600; }
 body.kids-profile .shell-side .shell-nav button:hover:not(.active) { background: rgba(255, 255, 255, 0.08); color: #fff; }
 body.kids-profile .shell-bar .shell-win { background: rgba(18, 22, 79, 0.5); }
+
+/* Start fresh */
+.danger-btn { background: color-mix(in srgb, var(--danger, #e5484d) 16%, transparent); color: #ff8b8f; border: 1px solid color-mix(in srgb, var(--danger, #e5484d) 40%, transparent); }
+.danger-btn:hover { background: var(--danger, #e5484d); color: #fff; }
+.fresh-dialog { width: min(440px, 92vw); padding: 26px; }
+.fresh-dialog h2 { margin: 0 0 10px; font: 700 22px/1.2 var(--font-display, sans-serif); letter-spacing: -0.02em; }
+.fresh-dialog p { margin: 0 0 10px; color: var(--muted); line-height: 1.55; }
+.fresh-dialog .fresh-keep { font-size: 13px; }
+.fresh-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

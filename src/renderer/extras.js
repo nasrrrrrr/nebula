@@ -239,6 +239,10 @@ function tabbedSettings() {
     prefs.remove();
   }
   settings.querySelector('.set-section')?.insertAdjacentHTML('beforebegin', soundMotionHtml());
+  const dataSection = [...settings.querySelectorAll('.set-section')].find((x) => x.querySelector('h2')?.textContent.trim() === 'Data');
+  dataSection?.insertAdjacentHTML('beforeend', `<div class="set-row fresh-row"><div class="set-copy"><strong>Start fresh</strong>
+    <span>Delete every profile, My list, history, Continue watching and setting on this PC, and open Nebula like a new install. Downloaded films stay in your downloads folder.</span></div>
+    <button class="btn danger-btn" data-act="start-fresh">Start fresh</button></div>`);
   const sections = [...settings.querySelectorAll('.set-section')];
   const tabOf = (section) => {
     const title = section.querySelector('h2')?.textContent.trim() || '';
@@ -577,3 +581,37 @@ renderProfileEditor = function renderProfileEditorSteady(...args) {
   }
   return result;
 };
+
+/* ============================================================ start fresh */
+function confirmStartFresh() {
+  let dialog = document.getElementById('fresh-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'fresh-dialog';
+    dialog.className = 'workspace-dialog fresh-dialog';
+    document.body.append(dialog);
+  }
+  dialog.innerHTML = `
+    <h2>Start fresh?</h2>
+    <p>This deletes everything Nebula keeps on this PC: ${(state.profiles || []).length} profile${(state.profiles || []).length === 1 ? '' : 's'}, My list, history, Continue watching, settings and saved keys. It can't be undone.</p>
+    <p class="fresh-keep">Downloaded films stay in your downloads folder.</p>
+    <div class="fresh-actions"><button class="btn ghost" data-fresh="cancel">Cancel</button><button class="btn danger-btn" data-fresh="go">Delete everything</button></div>`;
+  dialog.onclick = (event) => {
+    const b = event.target.closest('[data-fresh]');
+    if (!b && event.target !== dialog) return;
+    if (b?.dataset.fresh === 'go') {
+      b.disabled = true;
+      b.textContent = 'Starting fresh…';
+      api.resetAll().catch(() => toast('Nebula could not reset. Close it and try again.', 'bad'));
+      return;
+    }
+    dialog.close();
+  };
+  dialog.showModal();
+  dialog.querySelector('[data-fresh="cancel"]').focus();
+}
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('[data-act="start-fresh"]')) return;
+  event.stopPropagation();
+  confirmStartFresh();
+}, true);

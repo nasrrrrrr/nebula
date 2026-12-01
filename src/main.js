@@ -879,7 +879,23 @@ ipcMain.handle('trailer:embed', async (_event, key) => {
 /* ------------------------------------------------------------------- ipc */
 
 ipcMain.handle('state:get', () => readState());
-ipcMain.handle('state:set', (_event, next) => writeState(next));
+ipcMain.handle('state:set', (_event, next) => (resetting ? undefined : writeState(next)));
+
+// Settings → Data → Start fresh: delete everything Nebula keeps on this PC
+// (profiles, lists, history, progress, settings, saved keys, caches) and
+// restart like a new install. Downloaded film files stay where they are.
+let resetting = false;
+ipcMain.handle('app:reset', async () => {
+  resetting = true;
+  const { session } = require('electron');
+  await session.defaultSession.clearStorageData().catch(() => {});
+  await session.defaultSession.clearCache().catch(() => {});
+  for (const name of ['nebula.json', 'nebula.json.tmp']) {
+    fs.rmSync(path.join(app.getPath('userData'), name), { force: true });
+  }
+  app.relaunch();
+  app.exit(0);
+});
 
 ipcMain.handle('lib:add-folder', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {

@@ -20,7 +20,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { build, Platform } = require('electron-builder');
+const { build, Platform, Arch } = require('electron-builder');
 const pkg = require('../package.json');
 const releases = require('../src/releases');
 
@@ -54,7 +54,8 @@ function feedConfig() {
 
 const PLATFORMS = {
   win: () => Platform.WINDOWS.createTarget(['nsis', 'portable']),
-  mac: () => Platform.MAC.createTarget(['dmg']),
+  // Both chips: Intel (x64) and Apple silicon (arm64).
+  mac: () => Platform.MAC.createTarget(['dmg'], Arch.x64, Arch.arm64),
   linux: () => Platform.LINUX.createTarget(['AppImage', 'deb'])
 };
 

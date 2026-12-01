@@ -1,6 +1,15 @@
 'use strict';
 
 const releases = {
+  '2.9.0': [
+    "Watching: CineSrc's own Back button (on the left, with its controls), and nothing from Nebula covers the video or its buttons.",
+    'Nebula remembers the CineSrc server you pick, so a film starts on your chosen server next time.',
+    "The billboard shows each film's title logo, plays its trailer only once it is really playing, and moves on to the next film when it ends.",
+    'Cleaner filter menus, with logos for the streaming services.',
+    'More genres: psychological horror, psychological thriller, slasher, supernatural, zombies, found footage, time travel, superheroes, heists and more.',
+    'No more round button on posters when you hover.',
+    'About now shows who made Nebula, with links to Discord and GitHub.'
+  ],
   '2.8.1': [
     'Start fresh (Settings → Data): delete every profile, list, history and setting on this PC and open Nebula like a new install. Downloaded films are kept.'
   ],
@@ -64,7 +73,7 @@ const releases = {
     'Search: find titles as you type, or describe a mood with AI Search. Recent searches are kept.',
     'Title pages show cast, release date, the whole franchise in order, and More like this picked by plot and mood.',
     'Coming soon lists films about to be released.',
-    'Add a Claude API key in Settings for smarter picks and mood search.'
+    'Smarter picks and mood search.'
   ],
   '2.3.0': [
     'Downloads: save public-domain films and watch them offline, with a pre-load queue, pause and resume.',

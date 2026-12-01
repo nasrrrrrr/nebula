@@ -311,10 +311,10 @@ test('vibe matcher ranks by plot and genre, and parses moods', () => {
   assert.equal(req.media, 'movie');
 });
 
-test('AI routes answer without a Claude key (local matcher)', async () => {
+test('AI routes answer without an AI key (local matcher)', async () => {
   fresh();
   const status = await get('/ai/status');
-  assert.equal(status.body.claude, false);
+  assert.equal(status.body.model, null);
   const search = await get('/ai/search?q=armor%20suit%20action');
   assert.equal(search.body.source, 'local');
   assert.ok(Array.isArray(search.body.results));

@@ -21,7 +21,7 @@ function host() {
 
 const none = async () => null;
 
-function getEmbedUrl({ mediaType, id, season, episode, startAt, autonext, autoplay, color, quality, seek, autoskip } = {}) {
+function getEmbedUrl({ mediaType, id, season, episode, startAt, autonext, autoplay, color, quality, seek, autoskip, lastserver } = {}) {
   if (!/^\d+$/.test(String(id))) throw Object.assign(new Error('CineSrc needs a TMDB ID'), { status: 400 });
   const url = new URL(`/embed/${mediaType === 'movie' ? 'movie' : 'tv'}/${id}`, host());
   if (mediaType !== 'movie') {
@@ -42,7 +42,11 @@ function getEmbedUrl({ mediaType, id, season, episode, startAt, autonext, autopl
   if (/^(2160|1440|1080|720|480|360)$/.test(String(quality || ''))) url.searchParams.set('quality', String(quality));
   if (Number(seek) >= 1 && Number(seek) <= 99) url.searchParams.set('seek', String(Math.round(seek)));
   if (autoskip) url.searchParams.set('autoskip', 'true');
+  // Start on the server the viewer picked last time (e.g. to avoid a 3D copy).
   url.searchParams.set('prioritize', 'true');
+  if (/^[\w.-]{1,40}$/.test(String(lastserver || ''))) url.searchParams.set('lastserver', String(lastserver));
+  // CineSrc's own Back button (left, with its controls); it tells Nebula when pressed.
+  url.searchParams.set('back', 'close');
   return url.href;
 }
 

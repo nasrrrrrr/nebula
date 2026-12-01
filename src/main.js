@@ -853,8 +853,6 @@ ipcMain.handle('online:url', async () => {
 });
 // Catalog lookups for the renderer (e.g. "Because you watched" rows), without a network hop.
 const { handle: handleOnline } = require('./server/routes');
-// Claude picks use the key from Settings → Preferences → AI (or ANTHROPIC_API_KEY).
-require('./ai').setKeyProvider(() => readState().prefs.anthropicKey || process.env.ANTHROPIC_API_KEY || '');
 require('./ai').setGroqKeyProvider(() => readState().prefs.groqKey || process.env.GROQ_API_KEY || BUILT_IN_GROQ_KEY);
 // Watch screen shelves (genres, streaming originals) come from TMDB discover.
 require('./server/discover').configure((route, params) => tmdbRequest(route, params), app.getLocaleCountryCode?.() || 'US');

@@ -5,7 +5,7 @@
  * set in Settings → AI (or GROQ_API_KEY). The key stays in the user's local
  * Nebula settings; it is never part of the app or its source.
  *
- * Same interface as claude.js: similar / search / franchise resolve to
+ * similar / search / franchise resolve to
  * [{ title, year, type, why }].
  */
 

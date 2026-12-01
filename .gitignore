@@ -4,3 +4,4 @@ dist/
 .env
 src/update-feed.json
 src/build-config.json
+.claude/

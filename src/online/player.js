@@ -556,20 +556,65 @@
     const box = $('tabGenres');
     box.hidden = !['movie', 'tv'].includes(tab);
     if (box.hidden) return;
-    if (!genreList) genreList = (await api('/discover/genres').catch(() => ({ genres: [] }))).genres || [];
+    if (!genreList) {
+      const data = await api('/discover/genres').catch(() => ({ genres: [], moods: [] }));
+      genreList = data.genres || [];
+      moodList = data.moods || [];
+    }
+    if (!serviceLogos) {
+      const data = await api('/discover/services').catch(() => ({ services: [] }));
+      serviceLogos = Object.fromEntries((data.services || []).map((x) => [x.slug, x.logo]));
+    }
     const f = S.filters[tab];
-    const select = (key, label, options) => `<label class="filter"><span>${label}</span><select data-filter="${key}">${options.map(([v, t]) => `<option value="${esc(v)}" ${String(f[key] || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-    const genres = [['', 'All genres'], ...genreList.filter((g) => g[tab]).map((g) => [g.slug, g.label])];
-    box.innerHTML = select('genre', 'Genre', genres) + select('decade', 'Year', DECADES) + (KIDS ? '' : select('service', 'Service', SERVICES)) + select('min', 'Rating', RATINGS) + select('sort', 'Sort by', SORTS) +
-      (Object.values(f).some(Boolean) ? '<button type="button" class="filter-clear" data-filter-clear>Clear</button>' : '');
+    // A dropdown: a pill showing the choice, opening a styled list (grouped when long).
+    const dropdown = (key, label, groups) => {
+      const all = groups.flatMap(([, opts]) => opts);
+      const current = all.find(([v]) => v === String(f[key] || '')) || all[0];
+      const pic = (logo) => (logo ? `<img src="${esc(logo)}" alt="">` : '');
+      return `<div class="dd ${f[key] ? 'set' : ''}" data-dd="${key}">
+        <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false"><span class="dd-label">${esc(label)}</span>
+          <span class="dd-value">${pic(current[2])}${esc(current[1])}</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></button>
+        <div class="dd-menu ${key === 'genre' ? 'wide' : ''}" role="listbox" hidden>${groups.map(([title, opts]) => `${title ? `<p class="dd-group">${esc(title)}</p>` : ''}
+          <div class="dd-opts">${opts.map(([v, t, logo]) => `<button type="button" role="option" class="dd-opt ${v === String(f[key] || '') ? 'on' : ''}" data-value="${esc(v)}" aria-selected="${v === String(f[key] || '')}">${pic(logo)}<span>${esc(t)}</span></button>`).join('')}</div>`).join('')}</div>
+      </div>`;
+    };
+    const genres = [[null, [['', 'All genres']]], ['Genres', genreList.filter((g) => g[tab]).map((g) => [g.slug, g.label])], ['Moods and themes', moodList.map((m) => [m.slug, m.label])]];
+    const services = [[null, SERVICES.map(([v, t]) => [v, t, serviceLogos[v] || null])]];
+    box.innerHTML = dropdown('genre', 'Genre', genres) + dropdown('decade', 'Year', [[null, DECADES]]) + (KIDS ? '' : dropdown('service', 'Service', services)) +
+      dropdown('min', 'Rating', [[null, RATINGS]]) + dropdown('sort', 'Sort by', [[null, SORTS]]) +
+      (Object.values(f).some(Boolean) ? '<button type="button" class="filter-clear" data-filter-clear>Clear filters</button>' : '');
   }
-  $('tabGenres').addEventListener('change', (e) => {
-    const sel = e.target.closest('[data-filter]');
-    if (!sel) return;
-    sfx('tick');
-    S.filters[S.tab][sel.dataset.filter] = sel.value;
-    loadCatalog(1);
+  let moodList = [];
+  let serviceLogos = null;
+  const closeMenus = (except) => $('tabGenres').querySelectorAll('.dd').forEach((dd) => {
+    if (dd === except) return;
+    dd.classList.remove('open');
+    dd.querySelector('.dd-menu').hidden = true;
+    dd.querySelector('.dd-btn').setAttribute('aria-expanded', 'false');
   });
+  $('tabGenres').addEventListener('click', (e) => {
+    const btn = e.target.closest('.dd-btn');
+    const opt = e.target.closest('.dd-opt');
+    if (btn) {
+      const dd = btn.closest('.dd');
+      const open = !dd.classList.contains('open');
+      closeMenus(dd);
+      dd.classList.toggle('open', open);
+      dd.querySelector('.dd-menu').hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) dd.querySelector('.dd-opt.on')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (opt) {
+      const key = opt.closest('.dd').dataset.dd;
+      sfx('tick');
+      closeMenus();
+      S.filters[S.tab][key] = opt.dataset.value;
+      loadCatalog(1);
+    }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#tabGenres .dd')) closeMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
   $('tabGenres').addEventListener('click', (e) => {
     if (!e.target.closest('[data-filter-clear]')) return;
     S.filters[S.tab] = {};
@@ -743,7 +788,7 @@
       const sid = seed.imdb_id || seed.tmdb_id || seed.id;
       api(`/ai/similar/${seed.type === 'tv' ? 'tv' : 'movie'}/${encodeURIComponent(sid)}`).then((data) => {
         if (serial !== S.catalogSerial || !data.results?.length) return;
-        const html = railHtml(`Because you watched ${seed.title}`, unique(forProfile(data.results), S.homeSeen).slice(0, 16), { note: ['claude', 'groq'].includes(data.source) ? 'Picked by AI' : 'Matched by plot and mood' });
+        const html = railHtml(`Because you watched ${seed.title}`, unique(forProfile(data.results), S.homeSeen).slice(0, 16), { note: data.source === 'groq' ? 'Picked by AI' : 'Matched by plot and mood' });
         const first = $('rails').querySelector('.rail-block');
         if (first) first.insertAdjacentHTML('afterend', html);
         else $('rails').insertAdjacentHTML('afterbegin', html);
@@ -766,7 +811,7 @@
       .filter((x) => x.poster && x.adult !== true)
       .sort((a, b) => (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0)).slice(0, 20);
     const ai = (picks.results || []).filter((x) => x.poster);
-    const label = ['claude', 'groq'].includes(picks.source) ? 'Picked by AI for your request' : 'Matched by genre, mood and plot';
+    const label = picks.source === 'groq' ? 'Picked by AI for your request' : 'Matched by genre, mood and plot';
     $('rails').innerHTML = [
       railHtml('AI picks', ai, { note: label }),
       railHtml('Titles', exact)
@@ -862,6 +907,8 @@
     ambient(item.backdrops?.[0] || item.poster);
     $('heroEyebrow').textContent = mediaOf(item) === 'tv' ? 'Trending series' : 'Trending film';
     $('heroTitle').textContent = titleOf(item);
+    $('heroTitle').classList.remove('has-logo');
+    paintHeroLogo(item);
     $('heroMeta').textContent = [yearOf(item), (item.genres || []).slice(0, 3).join(' · '), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)}` : ''].filter(Boolean).join('   ');
     $('heroPlot').textContent = item.plot || item.overview || '';
     $('heroDots').querySelectorAll('button').forEach((b, n) => b.classList.toggle('active', n === S.heroIndex));
@@ -899,15 +946,35 @@
       frame.allow = 'autoplay; encrypted-media';
       frame.tabIndex = -1;
       frame.title = 'Trailer preview';
-      frame.src = `https://www.youtube-nocookie.com/embed/${key}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&modestbranding=1&start=6&loop=1&playlist=${key}&enablejsapi=1`;
+      frame.src = `https://www.youtube-nocookie.com/embed/${key}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&modestbranding=1&start=6&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+      frame.dataset.preview = '1';
+      // Ask YouTube for its player state: the picture only shows once it is
+      // really playing (never YouTube's play / pause button), and the
+      // billboard moves on when the trailer ends.
+      frame.addEventListener('load', () => frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'hero', channel: 'widget' }), '*'));
       $('heroArt').append(frame);
       fitHeroVideo(frame);
-      // Fade in once YouTube's own loading screen is past.
-      setTimeout(() => { if (frame.isConnected) { frame.classList.add('on'); $('hero').classList.add('previewing'); $('heroSound').hidden = false; paintHeroSound(true); } }, 1400);
-      // After a while the slideshow carries on.
-      previewResume = setTimeout(() => stepHero(1), 32000);
+      previewResume = setTimeout(() => stepHero(1), 25000);
     }, 2000);
   }
+  window.addEventListener('message', (event) => {
+    const frame = $('heroArt').querySelector('.hero-video');
+    if (!frame || event.source !== frame.contentWindow || !/youtube/.test(event.origin)) return;
+    let data = event.data;
+    try { if (typeof data === 'string') data = JSON.parse(data); } catch { return; }
+    const state = data?.event === 'onStateChange' ? data.info : data?.info?.playerState;
+    if (state === 1 && !frame.classList.contains('on')) {
+      frame.classList.add('on');
+      $('hero').classList.add('previewing');
+      $('heroSound').hidden = false;
+      // Sound stays on for the next trailer once the viewer turned it on.
+      if (!heroMuted) frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'unMute', args: [] }), '*');
+      paintHeroSound(heroMuted);
+    } else if (state === 0) {
+      stepHero(1);
+    }
+  });
+
   function fitHeroVideo(frame) {
     const r = $('hero').getBoundingClientRect();
     const w = Math.max(r.width, (r.height * 16) / 9) * 1.04;
@@ -930,6 +997,20 @@
     frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: heroMuted ? 'unMute' : 'mute', args: [] }), '*');
     paintHeroSound(!heroMuted);
   };
+
+  /* The billboard shows the film's own title artwork when TMDB has one. */
+  async function paintHeroLogo(item) {
+    const id = item.tmdb_id;
+    if (!id) return;
+    if (item.logo === undefined) {
+      const data = await api(`/discover/logo/${mediaOf(item)}/${encodeURIComponent(id)}`).catch(() => ({}));
+      item.logo = data.logo || null;
+    }
+    if (!item.logo || S.heroItems[S.heroIndex] !== item) return;
+    const title = $('heroTitle');
+    title.innerHTML = `<img class="hero-logo" src="${esc(img(item.logo, 'w500'))}" alt="${esc(titleOf(item))}">`;
+    title.classList.add('has-logo');
+  }
 
   // Prev / next on the billboard; the timer restarts so a slide is never cut short.
   function stepHero(delta) {
@@ -1210,7 +1291,7 @@
     }
     api(`/ai/similar/${media}/${encodeURIComponent(id)}`).then((data) => {
       if (serial !== S.overviewSerial) return;
-      $('ovLikeNote').textContent = ['claude', 'groq'].includes(data.source) ? 'Picked by AI' : 'Matched by plot and mood';
+      $('ovLikeNote').textContent = data.source === 'groq' ? 'Picked by AI' : 'Matched by plot and mood';
       $('ovLike').innerHTML = unique(forProfile(data.results), new Set([itemKey(S.overviewItem)])).map((x, i) => cardHtml(x, i)).join('') || '<p class="status">No recommendations yet.</p>';
       syncRails($('overview'));
     }).catch(() => { $('ovLikeBlock').hidden = true; });
@@ -1359,7 +1440,10 @@
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => document.body.classList.remove('peek'), 3200);
   }
-  document.addEventListener('mousemove', (e) => { if (document.body.classList.contains('theater') && e.clientY < 140) peekChrome(); }, { passive: true });
+  // Esc leaves the film (CineSrc's own full screen handles Esc first).
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('theater') && !document.fullscreenElement && !drawerOpen()) $('back').click();
+  });
   document.addEventListener('fullscreenchange', () => document.body.classList.toggle('full', Boolean(document.fullscreenElement)));
   async function openTitle({ type, id, season = null, episode = null }) {
     if (!C.idKind(id)) return toast('Use an IMDb ID (tt…) or a numeric TMDB ID.', 'bad');
@@ -1409,6 +1493,8 @@
       if (/^#[0-9a-f]{6}$/i.test(accent)) p.set('color', accent);
       const quality = store.get('vidsrc.quality', '');
       if (quality) p.set('quality', quality);
+      const server = store.get('vidsrc.server', '');
+      if (server) p.set('lastserver', server);
       p.set('autoplay', '1');
     }
     return p;
@@ -1778,6 +1864,9 @@
     }
     if (event.source !== $('screen').contentWindow) return;
     let msg = event.data;
+    // CineSrc's Back button and server choice.
+    if (msg?.type === 'cinesrc:close' && event.origin === S.origin) return $('back').click();
+    if (msg?.type === 'cinesrc:sourceused' && event.origin === S.origin && /^[\w.-]{1,40}$/.test(String(msg.sourceId || ''))) store.set('vidsrc.server', String(msg.sourceId));
     if (msg && typeof msg.type === 'string' && msg.type.startsWith('cinesrc:')) msg = cineEvent(msg);
     if (!msg || msg.type !== 'PLAYER_EVENT' || !msg.data) return;
     const d = msg.data;

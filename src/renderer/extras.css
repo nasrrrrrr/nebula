@@ -233,3 +233,18 @@ body.kids-profile .shell-bar .shell-win { background: rgba(18, 22, 79, 0.5); }
 .fresh-dialog p { margin: 0 0 10px; color: var(--muted); line-height: 1.55; }
 .fresh-dialog .fresh-keep { font-size: 13px; }
 .fresh-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* While a film plays, the window buttons sit in the slim strip above the video. */
+body.theater .shell-bar { height: 34px; }
+body.theater .shell-bar .shell-win button { height: 34px; }
+body.theater .shell-win { background: transparent !important; }
+
+/* About: who made Nebula. */
+.maker { display: flex; align-items: center; gap: 16px; padding: 8px 0 18px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.maker img { width: 52px; height: 52px; border-radius: 14px; }
+.maker-copy { display: grid; gap: 2px; flex: 1; }
+.maker-copy strong { font: 700 18px/1.2 var(--font-display, sans-serif); }
+.maker-copy span { color: var(--muted); font-size: 13.5px; }
+.maker-copy b { color: var(--text); font-weight: 650; }
+.maker-links { display: flex; gap: 8px; }
+.maker-links .btn { gap: 8px; }

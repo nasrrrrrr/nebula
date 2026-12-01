@@ -204,7 +204,6 @@ function preferencesHtml() {
     ${switchRow('Continue watching online', 'Show titles you started in the online player.', 'homeOnlineRail', true)}
     <h3 class="set-h3">AI</h3>
     ${aiKeyRow('groq', 'Groq API key', 'AI search is built in. Add your own Groq key only if you want to use your own account. It stays on this computer.', p.groqKey, 'gsk_…')}
-    ${aiKeyRow('anthropic', 'Claude API key', 'Optional. Used instead of Groq when both are set. Without a key, Nebula matches plots and moods on this computer.', p.anthropicKey, 'sk-ant-…')}
   </section>`;
 }
 
@@ -283,11 +282,10 @@ handleAction = function handleActionWithOffline(el) {
         toast('New downloads will be saved there');
       });
     case 'ai-key-clear': {
-      const groq = d.provider === 'groq';
-      state.prefs = { ...state.prefs, [groq ? 'groqKey' : 'anthropicKey']: '' };
+      state.prefs = { ...state.prefs, groqKey: '' };
       persist();
       render();
-      return toast(groq ? 'Groq key removed' : 'Claude key removed');
+      return toast('Your Groq key was removed. AI search uses the built-in key.');
     }
     case 'pref-switch': {
       const key = d.key;
@@ -348,12 +346,10 @@ detailObserver.observe(document.getElementById('detail'), { childList: true, sub
 document.addEventListener('submit', (event) => {
   if (!event.target.matches?.('[data-ai-key]')) return;
   event.preventDefault();
-  const groq = event.target.dataset.aiKey === 'groq';
   const key = event.target.querySelector('input').value.trim();
-  if (groq && !/^gsk_[A-Za-z0-9]{20,}$/.test(key)) return toast('That does not look like a Groq API key (it starts with gsk_)', 'bad');
-  if (!groq && !/^sk-ant-[\w-]{20,}$/.test(key)) return toast('That does not look like an Anthropic API key', 'bad');
-  state.prefs = { ...state.prefs, [groq ? 'groqKey' : 'anthropicKey']: key };
+  if (!/^gsk_[A-Za-z0-9]{20,}$/.test(key)) return toast('That does not look like a Groq API key (it starts with gsk_)', 'bad');
+  state.prefs = { ...state.prefs, groqKey: key };
   persist();
   render();
-  toast(groq ? 'Groq is on for AI search and recommendations' : 'Claude is on for recommendations and search');
+  toast('Your Groq key is saved');
 });

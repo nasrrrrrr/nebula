@@ -32,7 +32,8 @@ function playOptions(params, mediaType) {
     subLang: params.get('sub_lang') || undefined,
     color: params.get('color') || undefined,
     quality: params.get('quality') || undefined,
-    autoskip: params.get('autoskip') === '1' || undefined
+    autoskip: params.get('autoskip') === '1' || undefined,
+    lastserver: params.get('lastserver') || undefined
   };
 }
 
@@ -209,7 +210,7 @@ async function route(url) {
   }
 
   // AI: "more like this", natural-language search, franchise lookup.
-  if (path === '/ai/status') return json({ claude: ai.claudeEnabled(), model: ai.aiModel() });
+  if (path === '/ai/status') return json({ model: ai.aiModel() });
   if (path === '/ai/search') {
     const q = String(params.get('q') || '').trim();
     if (!q) return fail(400, 'q is required');

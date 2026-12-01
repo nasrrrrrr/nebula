@@ -479,3 +479,88 @@ body.theater .cinema-top .back, body.theater .cinema-top #epBtn {
 }
 body.theater .cinema-top .back:hover, body.theater .cinema-top #epBtn:hover { opacity: 1; background: rgba(0, 0, 0, 0.7); transform: scale(1.05); }
 body.theater.peek .cinema-top .back, body.theater.peek .cinema-top #epBtn { opacity: 1; }
+
+/* ================================================================== 2.9
+ * Watching: CineSrc is the whole player. Its own Back button (left, shown with
+ * its controls) and episode list are used; Nebula draws nothing over the video.
+ * A slim strip on top keeps the window buttons off CineSrc's own buttons. */
+body.theater { background: #000; }
+body.theater .cinema .stage { top: 34px !important; }
+body.theater .cinema-top { display: none; }
+/* Only while a film is loading or failed to load: our Back, so you are never stuck. */
+body.theater:has(#veil:not([hidden])) .cinema-top { display: flex; top: 34px; }
+body.theater .cinema-top .back { opacity: 1; }
+
+/* No round play button on posters: a hover lift is enough. */
+.card .play, .ep-still .play { display: none !important; }
+
+/* Filter dropdowns: pills that open a styled list. */
+.filter-bar { gap: 8px; }
+.dd { position: relative; }
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 13.5px;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.dd-btn:hover, .dd.open .dd-btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.3); }
+.dd.set .dd-btn { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.dd-label { color: var(--dim); font-weight: 600; }
+.dd-value { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.dd-value img { width: 18px; height: 18px; border-radius: 5px; }
+.dd-btn svg { width: 16px; height: 16px; color: var(--dim); transition: transform 0.3s var(--ease); }
+.dd.open .dd-btn svg { transform: rotate(180deg); }
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(18, 18, 22, 0.96);
+  border: 1px solid var(--line-2);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.85);
+  animation: ddIn 0.22s var(--ease) both;
+}
+.dd-menu.wide { width: min(560px, 80vw); }
+.dd-menu.wide .dd-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@keyframes ddIn { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+.dd-group { margin: 10px 10px 6px; font-size: 11.5px; font-weight: 700; color: var(--dim); }
+.dd-opts { display: grid; gap: 2px; }
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-weight: 550;
+  text-align: left;
+  transition: background-color 0.15s, color 0.15s;
+}
+.dd-opt:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.dd-opt.on { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.dd-opt.on::after { content: ""; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--accent); }
+.dd-opt img { width: 22px; height: 22px; border-radius: 6px; }
+.filter-clear { height: 40px; border-radius: 999px; }
+body.kids .dd-menu { background: rgba(27, 32, 102, 0.97); }
+
+/* Billboard title artwork. */
+#heroTitle.has-logo { line-height: 0; }
+.hero-logo { display: block; max-width: min(480px, 70%); max-height: 150px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55)); }

@@ -1,6 +1,6 @@
 {
   "name": "nebula",
-  "version": "2.8.1",
+  "version": "2.9.0",
   "private": true,
   "description": "Nebula - a quiet desktop media library",
   "author": "Nasr",
@@ -126,9 +126,7 @@
     }
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.15.0",
-    "electron-updater": "6.8.11",
-    "zod": "^4.6.7"
+    "electron-updater": "6.8.11"
   },
   "homepage": "https://github.com/nasrrrrrr/nebula",
   "repository": {

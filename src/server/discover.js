@@ -32,8 +32,45 @@ const GENRES = {
   scifi: ['Sci-fi', 878, 10765],
   thriller: ['Thriller', 53, null],
   war: ['War', 10752, 10768],
-  western: ['Western', 37, 37]
+  western: ['Western', 37, 37],
+  history: ['History', 36, null],
+  music: ['Music', 10402, null]
 };
+
+// Sub-genres TMDB has no genre for, found by keyword (looked up by name once).
+// slug -> [label, keyword name, movie genre to combine with (optional)]
+const MOODS = {
+  'psychological-horror': ['Psychological horror', 'psychological horror', 27],
+  'psychological-thriller': ['Psychological thriller', 'psychological thriller', 53],
+  slasher: ['Slasher', 'slasher', 27],
+  supernatural: ['Supernatural', 'supernatural', null],
+  zombies: ['Zombies', 'zombie', null],
+  'found-footage': ['Found footage', 'found footage', null],
+  haunted: ['Haunted house', 'haunted house', null],
+  'serial-killer': ['Serial killer', 'serial killer', null],
+  'time-travel': ['Time travel', 'time travel', null],
+  space: ['Space', 'space', null],
+  superhero: ['Superheroes', 'superhero', null],
+  heist: ['Heist', 'heist', null],
+  spy: ['Spies', 'spy', null],
+  survival: ['Survival', 'survival', null],
+  dystopia: ['Dystopia', 'dystopia', null],
+  cyberpunk: ['Cyberpunk', 'cyberpunk', null],
+  'coming-of-age': ['Coming of age', 'coming of age', null],
+  'true-story': ['Based on a true story', 'based on true story', null],
+  'martial-arts': ['Martial arts', 'martial arts', null],
+  disaster: ['Disaster', 'disaster', null],
+  christmas: ['Christmas', 'christmas', null]
+};
+const keywordIds = new Map();
+async function keywordId(name) {
+  if (keywordIds.has(name)) return keywordIds.get(name);
+  const result = await tmdb('/search/keyword', { query: name });
+  const list = result.ok ? result.data.results || [] : [];
+  const hit = list.find((k) => k.name.toLowerCase() === name) || list[0];
+  if (result.ok) keywordIds.set(name, hit?.id || null);
+  return hit?.id || null;
+}
 
 const GENRE_NAMES = {
   28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary', 18: 'Drama',
@@ -104,8 +141,16 @@ async function list(media, params) {
 async function discover(media, query) {
   const page = Math.min(50, Math.max(1, Number(query.get('page')) || 1));
   const params = { page, sort_by: 'popularity.desc', 'vote_count.gte': 40 };
+  const mood = MOODS[query.get('genre')];
+  if (mood) {
+    const id = await keywordId(mood[1]);
+    if (!id) return { enabled: true, results: [] };
+    params.with_keywords = String(id);
+    if (mood[2] && media === 'movie') params.with_genres = String(mood[2]);
+    params['vote_count.gte'] = 25;
+  }
   const genre = GENRES[query.get('genre')];
-  if (query.get('genre')) {
+  if (query.get('genre') && !mood) {
     const id = genre?.[media === 'tv' ? 2 : 1];
     if (!id) return { enabled: true, results: [] };
     params.with_genres = id;
@@ -185,7 +230,33 @@ async function route(path, query) {
     return { enabled: Boolean(probe.ok), region };
   }
   if (path === '/discover/genres') {
-    return { genres: Object.entries(GENRES).map(([slug, [label, movie, tv]]) => ({ slug, label, movie: Boolean(movie), tv: Boolean(tv) })) };
+    return {
+      genres: Object.entries(GENRES).map(([slug, [label, movie, tv]]) => ({ slug, label, movie: Boolean(movie), tv: Boolean(tv) })),
+      moods: Object.entries(MOODS).map(([slug, [label]]) => ({ slug, label, movie: true, tv: true }))
+    };
+  }
+  // Streaming service logos for the Service filter.
+  if (path === '/discover/services') {
+    const hit = cache.get('services');
+    if (hit && Date.now() - hit.at < TTL * 12) return hit.value;
+    const result = tmdb ? await tmdb('/watch/providers/movie', { watch_region: region }) : { ok: false };
+    const byId = new Map((result.ok ? result.data.results || [] : []).map((p) => [p.provider_id, p.logo_path]));
+    const value = { services: Object.entries(SERVICES).map(([slug, [label, , providerId]]) => ({ slug, label, logo: byId.get(providerId) ? `https://image.tmdb.org/t/p/w92${byId.get(providerId)}` : null })) };
+    if (result.ok) cache.set('services', { at: Date.now(), value });
+    return value;
+  }
+  // A title's own logo (the artwork with its name), for the billboard.
+  const logo = /^\/discover\/logo\/(movie|tv)\/(\d+)$/.exec(path);
+  if (logo) {
+    const key = `logo:${logo[1]}:${logo[2]}`;
+    const hit = cache.get(key);
+    if (hit) return hit.value;
+    const result = tmdb ? await tmdb(`/${logo[1]}/${logo[2]}/images`, { include_image_language: 'en,null' }) : { ok: false };
+    const list = result.ok ? result.data.logos || [] : [];
+    const pick = list.find((l) => l.iso_639_1 === 'en') || list[0];
+    const value = { logo: pick ? `https://image.tmdb.org/t/p/w500${pick.file_path}` : null };
+    if (result.ok) cache.set(key, { at: Date.now(), value });
+    return value;
   }
   const found = /^\/discover\/search\/(movie|tv)$/.exec(path);
   if (found) {

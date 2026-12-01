@@ -2,20 +2,19 @@
 
 /**
  * AI features: "more like this", natural-language search and franchise lookup.
- * Claude is used when a key is set; the local vibe matcher otherwise (or when
- * Claude fails). Results use 2Embed's list item shape plus `media`, `match`
- * and, for Claude picks, `why`.
+ * Groq is used when a key is available; the local vibe matcher otherwise (or when
+ * Groq fails). Results use 2Embed's list item shape plus `media`, `match`
+ * and, for AI picks, `why`.
  */
 
 const { twoEmbed } = require('../providers');
 const { TtlCache } = require('../providers/cache');
 const vibe = require('./vibe');
-const claude = require('./claude');
 const groq = require('./groq');
 
-// The AI model in use: Claude when its key is set, otherwise Groq, otherwise none
-// (the local plot / genre / keyword matcher answers instead).
-const model = () => (claude.enabled() ? { name: 'claude', api: claude } : groq.enabled() ? { name: 'groq', api: groq } : null);
+// The AI model in use: Groq (built in, or the key from Settings), otherwise the
+// local plot / genre / keyword matcher answers.
+const model = () => (groq.enabled() ? { name: 'groq', api: groq } : null);
 
 const cache = new TtlCache(300);
 const TTL = 30 * 60 * 1000;
@@ -39,7 +38,7 @@ const usable = (x) => x && (x.imdb_id || x.tmdb_id) && x.poster && x.adult !== t
 const known = (x, min) => (Number(x.vote_count) || 0) >= min;
 const withTitle = (x) => ({ ...x, title: titleOf(x), overview: x.plot || x.overview });
 
-/** Find a Claude pick in 2Embed by title + year. */
+/** Find an AI pick by title + year (TMDB first, then 2Embed). */
 async function resolvePick(pick) {
   // TMDB first (fast, when a TMDB key is set), then 2Embed's own search.
   const hit = await require('../server/discover').findTitle(pick.title, pick.year, pick.type === 'tv' ? 'tv' : 'movie').catch(() => null);
@@ -173,8 +172,6 @@ module.exports = {
   similar,
   search,
   franchise,
-  claudeEnabled: claude.enabled,
   aiModel: () => model()?.name || null,
-  setKeyProvider: claude.setKeyProvider,
   setGroqKeyProvider: groq.setKeyProvider
 };

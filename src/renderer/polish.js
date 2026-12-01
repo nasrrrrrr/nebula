@@ -57,6 +57,7 @@ const baseRender = render;
 render = function renderWithPolish() {
   baseRender();
   syncNavInk();
+  syncShell();
   if (ui.view === 'home' && !ui.query.trim()) injectOnlineRail();
 };
 
@@ -126,6 +127,7 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   if (!base) return toast('Online playback is disabled (VIDSRC_ENABLED=false).', 'bad');
   const url = new URL(base);
   url.searchParams.set('profile', state.activeProfileId || 'default');
+  url.searchParams.set('embedded', '1');
   // The player follows Nebula's theme and accent.
   const css = getComputedStyle(document.body);
   url.searchParams.set('theme', document.body.dataset.theme === 'light' ? 'light' : 'dark');
@@ -135,7 +137,7 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   const prefs = state.prefs || {};
   url.searchParams.set('ds_lang', prefs.onlineLang || 'en');
   url.searchParams.set('autonext', prefs.onlineAutonext === false ? '0' : '1');
-  url.searchParams.set('provider', prefs.onlineProvider === '2embed' ? '2embed' : 'vidsrc');
+  url.searchParams.set('provider', ['cinesrc', 'vidsrc', '2embed'].includes(prefs.onlineProvider) ? prefs.onlineProvider : 'cinesrc');
   url.searchParams.set('pv', String(prefs.onlinePrefsAt || 0));
   if (id) {
     url.searchParams.set('id', id);
@@ -147,16 +149,11 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   }
   const overlay = document.getElementById('online');
   overlay.innerHTML = `
-    <header class="online-head">
-      <button class="btn ghost online-back" data-act="close-online" title="Back to your library (Esc)">${icon('back', 16)} Library</button>
-      <span class="online-spacer"></span>
-      <span class="online-hint">Esc to close</span>
-      <button class="icon-btn" data-act="close-online" aria-label="Close player">${icon('close', 18)}</button>
-    </header>
-    <iframe title="Online player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    <iframe title="Online player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; screen-wake-lock" allowfullscreen></iframe>`;
   overlay.querySelector('iframe').src = url.href;
   overlay.hidden = false;
   requestAnimationFrame(() => overlay.classList.add('open'));
+  syncShell();
 }
 
 function closeOnline() {
@@ -167,6 +164,7 @@ function closeOnline() {
     overlay.hidden = true;
     overlay.innerHTML = '';
     if (ui.view === 'home') render();
+    syncShell();
   }, motionOk() ? 280 : 0);
 }
 
@@ -192,6 +190,51 @@ function injectOnlineRail() {
   const anchor = page.querySelector('.home-shortcuts') || page.firstElementChild;
   if (anchor?.nextSibling) page.insertBefore(section, anchor.nextSibling);
   else page.append(section);
+}
+
+/* ============================================================== shell */
+
+// One minimal top strip for the whole app, like the website: Watch is the
+// home screen and every Nebula page opens below the same strip.
+const SHELL_ITEMS = [
+  ['watch', 'play', 'Watch'],
+  ['library', 'folder', 'Library'],
+  ['downloads', 'download', 'Downloads'],
+  ['watchlist', 'bookmark', 'My list'],
+  ['history', 'clock', 'History'],
+  ['settings', 'sliders', 'Settings']
+];
+
+function mountShell() {
+  document.body.classList.add('shell');
+  const bar = document.createElement('header');
+  bar.className = 'shell-bar';
+  bar.id = 'shell-bar';
+  bar.innerHTML = `
+    <button class="shell-mark" data-act="shell-go" data-view="watch" aria-label="Nebula"><img src="../../assets/icon.png" alt="" /><span>nebula</span></button>
+    <nav class="shell-nav" aria-label="Sections">${SHELL_ITEMS.map(([view, ic, label]) =>
+      `<button data-act="shell-go" data-view="${view}">${icon(ic, 14)}<span>${label}</span></button>`).join('')}</nav>
+    <span class="shell-space"></span>
+    <button class="shell-icon" data-act="commands" title="Commands (Ctrl+Shift+K)" aria-label="Commands">${icon('search', 15)}</button>
+    <button class="shell-icon shell-avatar" data-act="account" title="Account" aria-label="Account"></button>
+    <div class="shell-win">
+      <button data-act="win-min" aria-label="Minimize">${icon('min', 13)}</button>
+      <button data-act="win-max" aria-label="Maximize">${icon('max', 12)}</button>
+      <button data-act="win-close" class="close" aria-label="Close">${icon('close', 13)}</button>
+    </div>`;
+  document.body.prepend(bar);
+  syncShell();
+}
+
+function syncShell() {
+  const bar = document.getElementById('shell-bar');
+  if (!bar) return;
+  const watching = !document.getElementById('online')?.hidden;
+  bar.querySelectorAll('.shell-nav [data-view]').forEach((b) => {
+    b.classList.toggle('active', watching ? b.dataset.view === 'watch' : b.dataset.view === ui.view && !ui.query.trim());
+  });
+  const avatar = bar.querySelector('.shell-avatar');
+  if (avatar && typeof avatarHtml === 'function' && activeProfile()) avatar.innerHTML = avatarHtml(activeProfile(), 'avatar-sm');
 }
 
 /* ============================================================== tools */
@@ -350,6 +393,13 @@ handleAction = function handleActionWithTools(el) {
       return openOnline({ id: d.id, type: d.type, season: d.season, episode: d.episode });
     case 'close-online':
       return closeOnline();
+    case 'online-goto':
+      closeOnline();
+      return setView(d.view);
+    case 'shell-go':
+      if (d.view === 'watch') return document.getElementById('online').hidden ? openOnline() : undefined;
+      closeOnline();
+      return setView(d.view);
     case 'sleep-timer':
       return openSleepTimer();
     case 'sleep-set':
@@ -438,6 +488,7 @@ function smoothWheel(scroller, reduced) {
 /* ------------------------------------------------------------------ boot */
 
 function bootPolish() {
+  mountShell();
   bindPointerFx();
   bindPolishKeys();
   const view = document.getElementById('view');
@@ -447,6 +498,8 @@ function bootPolish() {
   const ready = () => setTimeout(() => {
     hideSplash();
     syncNavInk();
+    // Nebula opens straight into the watch screen, like the website.
+    if (state?.prefs?.startInWatch !== false && !ui.wizard?.open && document.getElementById('online').hidden) openOnline();
   }, 450);
   // app.js boot() renders once state loads; wait for the first page.
   const started = Date.now();

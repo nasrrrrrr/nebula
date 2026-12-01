@@ -19,6 +19,7 @@
 
 const twoEmbed = require('./twoembed');
 const vidsrc = require('./vidsrc');
+const cinesrc = require('./cinesrc');
 const { vidsrcConfig } = require('./config');
 const { isImdb } = require('./ids');
 
@@ -35,6 +36,7 @@ function register(provider) {
 
 register(twoEmbed);
 register(vidsrc);
+register(cinesrc);
 
 function enabled(name) {
   if (name === 'vidsrc') return vidsrcConfig().enabled;
@@ -92,7 +94,8 @@ const soft = (promise) => promise.catch(() => null);
  */
 async function lookup({ mediaType, id, season, episode, playback = 'vidsrc' }) {
   const player = get(playback);
-  const usesOwnInfo = player && player !== twoEmbed;
+  // Only providers with an availability API (VidSrc) are asked for their own metadata.
+  const usesOwnInfo = Boolean(player && player !== twoEmbed && player.capabilities?.availability);
   const [first, second] = await Promise.all([
     soft(metaCall(twoEmbed, mediaType, id, season, episode)),
     usesOwnInfo ? metaCall(player, mediaType, id, season, episode) : Promise.resolve(null)
@@ -111,4 +114,4 @@ async function lookup({ mediaType, id, season, episode, playback = 'vidsrc' }) {
   return { meta: merge(desc, play, mediaType), available, playable: play, descriptive: desc };
 }
 
-module.exports = { register, get, list, merge, lookup, registry, twoEmbed, vidsrc };
+module.exports = { register, get, list, merge, lookup, registry, twoEmbed, vidsrc, cinesrc };

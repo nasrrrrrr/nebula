@@ -84,7 +84,9 @@
 
   const config = { vidsrc: { enabled: query.get('vidsrc') !== '0', host: 'https://vidsrc.sh', mirrors: ['https://vidsrc.sh'], defaults: {} } };
   const S = {
-    tab: 'movie',
+    tab: 'home',
+    overviewItem: null,
+    overviewSerial: 0,
     window: 'week',
     page: 1,
     pages: 1,
@@ -246,22 +248,79 @@
 
   /* ====================================================== catalog browse */
 
-  function cardHtml(item, i) {
-    const poster = img(item.poster);
-    const year = item.year || item.first_air_year || String(item.release_date || item.first_air_date || '').slice(0, 4);
-    const title = item.title || item.name || item.show_title || 'Untitled';
-    const sub = item.season ? `S${item.season} · E${item.episode}` : year;
+  // Every card registers its item here; clicks look it up by data-k.
+  const registry = new Map();
+  let regSeq = 0;
+  const titleOf = (x) => x.title || x.name || x.show_title || 'Untitled';
+  const yearOf = (x) => x.year || x.first_air_year || String(x.release_date || x.first_air_date || '').slice(0, 4);
+  const mediaOf = (x) => (x.media === 'tv' || x.type === 'tv' || x.type === 'episode' || (!x.title && (x.name || x.show_title)) ? 'tv' : 'movie');
+
+  function releaseLabel(date) {
+    const d = new Date(`${date}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function cardHtml(item, i = 0, { wide = false } = {}) {
+    const k = `k${++regSeq}`;
+    registry.set(k, item);
+    const art = wide ? img(item.backdrops?.[0] || item.still || item.poster, 'w780') : img(item.poster);
+    const title = titleOf(item);
+    const sub = item.soon && item.release_date ? `Out ${releaseLabel(item.release_date)}`
+      : item.season ? `S${item.season} · E${item.episode}` : [yearOf(item), item.why].filter(Boolean).join(' · ');
     const pct = item.progress && item.duration ? Math.min(100, (item.progress / item.duration) * 100) : 0;
-    return `<button class="card" type="button" data-i="${i}" style="--i:${i % 20}">
-      <div class="art">${poster ? `<img loading="lazy" decoding="async" src="${esc(poster)}" alt="">` : `<span class="ph">${esc(title.slice(0, 1))}</span>`}
-        ${item.quality ? `<span class="q">${esc(item.quality)}</span>` : ''}
-        ${item.vote_average ? `<span class="score">★ ${Number(item.vote_average).toFixed(1)}</span>` : ''}
+    return `<button class="card ${wide ? 'wide' : ''}" type="button" data-k="${k}" style="--i:${i % 20}">
+      <div class="art">${art ? `<img loading="lazy" decoding="async" src="${esc(art)}" alt="">` : `<span class="ph">${esc(title.slice(0, 1))}</span>`}
+        ${item.current ? '<span class="q">Now</span>' : item.quality ? `<span class="q">${esc(item.quality)}</span>` : ''}
         <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
         ${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}
       </div>
       <strong>${esc(title)}</strong><small>${esc(sub || '')}</small>
     </button>`;
   }
+
+  function railHtml(title, items, { id = '', note = '', wide = false } = {}) {
+    if (!items.length) return '';
+    return `<section class="rail-block" ${id ? `id="${id}"` : ''}>
+      <div class="rail-head"><h2>${esc(title)}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>
+      <div class="rail-wrap">
+        <button class="rail-arrow prev" type="button" aria-label="Scroll left">‹</button>
+        <div class="rail">${items.map((x, i) => cardHtml(x, i, { wide })).join('')}</div>
+        <button class="rail-arrow next" type="button" aria-label="Scroll right">›</button>
+      </div></section>`;
+  }
+
+  function syncRails(root = document) {
+    root.querySelectorAll('.rail-wrap').forEach((wrap) => {
+      const rail = wrap.querySelector('.rail');
+      const update = () => {
+        wrap.classList.toggle('at-start', rail.scrollLeft < 8);
+        wrap.classList.toggle('at-end', rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 8);
+      };
+      if (!rail.dataset.bound) {
+        rail.dataset.bound = '1';
+        rail.addEventListener('scroll', update, { passive: true });
+      }
+      update();
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    const arrow = event.target.closest('.rail-arrow');
+    if (arrow) {
+      const rail = arrow.parentElement.querySelector('.rail');
+      rail.scrollBy({ left: (arrow.classList.contains('next') ? 1 : -1) * rail.clientWidth * 0.85, behavior: 'smooth' });
+      return;
+    }
+    const card = event.target.closest('.card[data-k]');
+    if (card) openOverview(registry.get(card.dataset.k));
+  });
+  document.addEventListener('pointermove', (event) => {
+    const card = event.target.closest?.('.card');
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${((event.clientX - r.left) / r.width) * 100}%`);
+    card.style.setProperty('--my', `${((event.clientY - r.top) / r.height) * 100}%`);
+  }, { passive: true });
 
   function setTab(tab) {
     S.tab = tab;
@@ -280,60 +339,108 @@
     ink.style.transform = `translateX(${active.offsetLeft}px)`;
   }
 
+  const skeletons = (n) => `<div class="rail">${Array.from({ length: n }, (_, i) => `<div class="card skel" style="--i:${i}"><div class="art"></div><strong></strong><small></small></div>`).join('')}</div>`;
+
+  /** Home: rotating hero + rails. Other tabs: a grid. Search: AI picks + title matches. */
   async function loadCatalog(page, append = false) {
     const serial = ++S.catalogSerial;
     const tab = S.tab;
-    $('windowChips').hidden = Boolean(S.q) || !['movie', 'tv'].includes(tab);
     $('more').hidden = true;
-    if (!append) {
-      $('cards').innerHTML = Array.from({ length: 12 }, (_, i) => `<div class="card skel" style="--i:${i}"><div class="art"></div><strong></strong><small></small></div>`).join('');
-    }
     $('catalogStatus').textContent = '';
+    if (!append) {
+      $('rails').innerHTML = tab === 'home' && !S.q ? `<section class="rail-block">${skeletons(8)}</section>`.repeat(2) : '';
+      $('cards').innerHTML = '';
+      $('gridHead').hidden = true;
+    }
     try {
+      if (S.q) return await loadSearch(serial);
+      if (tab === 'home') return await loadHome(serial);
       let items = [];
       let pages = 1;
       if (tab === 'continue') {
         items = store.json(C.KEYS.recent, []);
-        $('shelfTitle').textContent = 'Continue watching';
-      } else if (S.q) {
-        const media = tab === 'tv' ? 'tv' : 'movie';
-        const data = await api(`/catalog/search/${media}?${new URLSearchParams({ q: S.q, page })}`);
-        items = data.results || [];
-        pages = data.total_pages || 1;
-        $('shelfTitle').textContent = `Results for “${S.q}”`;
-      } else if (tab === 'episodes') {
-        const data = await api(`/latest/episodes/page-${page}`);
-        items = (data.result || []).map((x) => ({ ...x, title: x.show_title, media: 'tv' }));
-        pages = data.pages || 1;
-        $('shelfTitle').textContent = 'Newly added episodes';
+      } else if (tab === 'upcoming') {
+        const data = await api('/catalog/upcoming/movie');
+        items = (data.results || []).map((x) => ({ ...x, media: 'movie', soon: true }));
       } else {
         const data = await api(`/catalog/trending/${tab}?${new URLSearchParams({ time_window: S.window, page })}`);
-        items = data.results || [];
+        items = (data.results || []).map((x) => ({ ...x, media: tab }));
         pages = data.total_pages || 1;
-        $('shelfTitle').textContent = tab === 'tv' ? 'Trending shows' : 'Trending movies';
       }
       if (serial !== S.catalogSerial) return;
-      items = items.filter((x) => x && (x.imdb_id || x.tmdb_id) && x.adult !== true)
-        .map((x) => ({ ...x, media: x.media || (tab === 'continue' ? x.type : tab === 'episodes' ? 'tv' : tab) }));
+      items = items.filter((x) => x && (x.imdb_id || x.tmdb_id) && x.adult !== true);
       S.page = page;
       S.pages = Number(pages) || 1;
-      const start = append ? S.items.length : 0;
-      S.items = append ? S.items.concat(items) : items;
-      const html = items.map((x, i) => cardHtml(x, start + i)).join('');
-      if (append) $('cards').insertAdjacentHTML('beforeend', html);
-      else $('cards').innerHTML = html;
+      $('gridHead').hidden = false;
+      $('shelfTitle').textContent = { movie: 'Trending movies', tv: 'Trending series', upcoming: 'Coming soon', continue: 'My list' }[tab];
+      $('windowChips').hidden = !['movie', 'tv'].includes(tab);
+      $('cards').insertAdjacentHTML('beforeend', items.map((x, i) => cardHtml(x, i)).join(''));
       $('more').hidden = tab === 'continue' || page >= S.pages;
-      if (!S.items.length) {
-        $('catalogStatus').textContent = tab === 'continue' ? 'Nothing in progress yet. Titles you start appear here.' : 'No titles found.';
-      }
-      if (!append && !S.q && (tab === 'movie' || tab === 'tv')) setHero(items.slice(0, 6));
+      if (!append && (tab === 'movie' || tab === 'tv')) setHero(items.slice(0, 6));
       else if (!append) $('hero').hidden = true;
+      if (!items.length) $('catalogStatus').textContent = tab === 'continue' ? 'Nothing in progress yet. Titles you start appear here.' : 'No titles found.';
     } catch (error) {
       if (serial !== S.catalogSerial) return;
-      if (!append) $('cards').innerHTML = '';
+      $('rails').innerHTML = '';
       $('catalogStatus').textContent = 'The catalog could not load.';
-      toast(error.status === 404 ? 'VidSrc is disabled on this server.' : 'Could not reach the catalog. Check your connection.', 'bad', [{ label: 'Retry', run: () => loadCatalog(page, append) }]);
+      toast(error.status === 404 ? 'This feature is turned off on this server.' : 'Could not reach the catalog. Check your connection.', 'bad', [{ label: 'Retry', run: () => loadCatalog(page, append) }]);
     }
+  }
+
+  async function loadHome(serial) {
+    const [movies, shows, episodes] = await Promise.all([
+      api('/catalog/trending/movie?time_window=week&page=1').catch(() => ({ results: [] })),
+      api('/catalog/trending/tv?time_window=week&page=1').catch(() => ({ results: [] })),
+      api('/catalog/upcoming/movie').catch(() => ({ results: [] }))
+    ]);
+    if (serial !== S.catalogSerial) return;
+    const m = (movies.results || []).filter((x) => x.poster).map((x) => ({ ...x, media: 'movie' }));
+    const t = (shows.results || []).filter((x) => x.poster).map((x) => ({ ...x, media: 'tv' }));
+    const soon = (episodes.results || []).map((x) => ({ ...x, media: 'movie', soon: true }));
+    const recent = store.json(C.KEYS.recent, []).slice(0, 16);
+    setHero([...m.slice(0, 4), ...t.slice(0, 3)].filter((x) => x.backdrops?.length));
+    $('rails').innerHTML = [
+      railHtml('Continue watching', recent, { wide: true }),
+      railHtml('Trending movies', m),
+      railHtml('Trending shows', t),
+      railHtml('Coming soon', soon.slice(0, 20))
+    ].join('');
+    syncRails($('rails'));
+    // Because you watched: the most recent title seeds an AI row.
+    const seed = recent[0];
+    if (seed) {
+      const sid = seed.imdb_id || seed.tmdb_id || seed.id;
+      api(`/ai/similar/${seed.type === 'tv' ? 'tv' : 'movie'}/${encodeURIComponent(sid)}`).then((data) => {
+        if (serial !== S.catalogSerial || !data.results?.length) return;
+        const html = railHtml(`Because you watched ${seed.title}`, data.results.slice(0, 16), { note: data.source === 'claude' ? 'Picked by Claude' : 'Matched by plot and mood' });
+        const first = $('rails').querySelector('.rail-block');
+        if (first) first.insertAdjacentHTML('afterend', html);
+        else $('rails').insertAdjacentHTML('afterbegin', html);
+        syncRails($('rails'));
+      }).catch(() => {});
+    }
+  }
+
+  async function loadSearch(serial) {
+    const q = S.q;
+    $('hero').hidden = true;
+    $('rails').innerHTML = `<section class="rail-block"><div class="rail-head"><h2>Finding “${esc(q)}”…</h2></div>${skeletons(8)}</section>`;
+    const [titles, shows, picks] = await Promise.all([
+      api(`/catalog/search/movie?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] })),
+      api(`/catalog/search/tv?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] })),
+      api(`/ai/search?${new URLSearchParams({ q })}`).catch(() => ({ results: [] }))
+    ]);
+    if (serial !== S.catalogSerial) return;
+    const exact = [...(titles.results || []).map((x) => ({ ...x, media: 'movie' })), ...(shows.results || []).map((x) => ({ ...x, media: 'tv' }))]
+      .filter((x) => x.poster && x.adult !== true)
+      .sort((a, b) => (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0)).slice(0, 20);
+    const ai = (picks.results || []).filter((x) => x.poster);
+    const label = picks.source === 'claude' ? 'Picked by Claude for your request' : 'Matched by genre, mood and plot';
+    $('rails').innerHTML = [
+      railHtml('AI picks', ai, { note: label }),
+      railHtml('Titles', exact)
+    ].join('') || '<p class="status">Nothing matched. Try describing it differently, like “a funny heist movie”.</p>';
+    syncRails($('rails'));
   }
 
   function setHero(items) {
@@ -341,9 +448,9 @@
     clearInterval(S.heroTimer);
     if (!S.heroItems.length) { $('hero').hidden = true; return; }
     $('hero').hidden = false;
-    $('heroDots').innerHTML = S.heroItems.map((_, i) => `<button type="button" data-dot="${i}" aria-label="Slide ${i + 1}"></button>`).join('');
+    $('heroDots').innerHTML = S.heroItems.map((_, i) => `<button type="button" data-dot="${i}" aria-label="Slide ${i + 1}"><i></i></button>`).join('');
     showHero(0);
-    S.heroTimer = setInterval(() => showHero(S.heroIndex + 1), 9000);
+    S.heroTimer = setInterval(() => { if (!document.hidden && $('watch').hidden) showHero(S.heroIndex + 1); }, 7000);
   }
 
   function showHero(i) {
@@ -351,20 +458,20 @@
     if (!list.length) return;
     S.heroIndex = (i + list.length) % list.length;
     const item = list[S.heroIndex];
-    const art = img(item.backdrops?.[0] || item.poster, 'w1280');
+    const art = img(item.backdrops?.[0] || item.poster, 'original');
     const layer = document.createElement('div');
     layer.className = 'layer';
     layer.style.backgroundImage = `url("${art.replace(/"/g, '')}")`;
     $('heroArt').append(layer);
-    requestAnimationFrame(() => layer.classList.add('in'));
+    requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
     setTimeout(() => { while ($('heroArt').children.length > 2) $('heroArt').firstElementChild.remove(); }, 1400);
     const copy = $('hero').querySelector('.hero-copy');
     copy.classList.remove('swap');
     void copy.offsetWidth;
     copy.classList.add('swap');
-    $('heroEyebrow').textContent = `${S.tab === 'tv' ? 'Trending show' : 'Trending movie'} · #${S.heroIndex + 1}`;
-    $('heroTitle').textContent = item.title || item.name;
-    $('heroMeta').textContent = [item.year || item.first_air_year, (item.genres || []).slice(0, 3).join(' · '), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)}` : ''].filter(Boolean).join('  ·  ');
+    $('heroEyebrow').textContent = mediaOf(item) === 'tv' ? 'Trending series' : 'Trending film';
+    $('heroTitle').textContent = titleOf(item);
+    $('heroMeta').textContent = [yearOf(item), (item.genres || []).slice(0, 3).join(' · '), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)}` : ''].filter(Boolean).join('   ');
     $('heroPlot').textContent = item.plot || item.overview || '';
     $('heroDots').querySelectorAll('button').forEach((b, n) => b.classList.toggle('active', n === S.heroIndex));
   }
@@ -372,25 +479,13 @@
   $('heroDots').onclick = (e) => {
     const dot = e.target.closest('[data-dot]');
     if (!dot) return;
-    clearInterval(S.heroTimer);
+    setHero(S.heroItems);
     showHero(Number(dot.dataset.dot));
   };
-  $('heroNext').onclick = () => { clearInterval(S.heroTimer); showHero(S.heroIndex + 1); };
+  $('heroNext').onclick = () => openOverview(S.heroItems[S.heroIndex]);
   $('heroPlay').onclick = () => openItem(S.heroItems[S.heroIndex]);
-
-  $('cards').addEventListener('click', (event) => {
-    const card = event.target.closest('.card[data-i]');
-    if (card) openItem(S.items[Number(card.dataset.i)]);
-  });
-  $('cards').addEventListener('pointermove', (event) => {
-    const card = event.target.closest('.card');
-    if (!card) return;
-    const r = card.getBoundingClientRect();
-    card.style.setProperty('--mx', `${((event.clientX - r.left) / r.width) * 100}%`);
-    card.style.setProperty('--my', `${((event.clientY - r.top) / r.height) * 100}%`);
-  });
   $('more').onclick = () => loadCatalog(S.page + 1, true);
-  $('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { showView('browse'); setTab(b.dataset.tab); } };
+  $('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { stopPlayer(); showView('browse'); $('searchBtn').classList.remove('active'); setTab(b.dataset.tab); } };
   $('windowChips').onclick = (e) => {
     const b = e.target.closest('[data-window]');
     if (!b) return;
@@ -401,49 +496,226 @@
   $('find').onsubmit = (event) => {
     event.preventDefault();
     const text = $('q').value.trim();
-    const kind = C.idKind(text);
-    if (kind) {
-      openTitle({ type: S.tab === 'tv' ? 'tv' : 'movie', id: text });
-      return;
-    }
+    if (C.idKind(text)) return openTitle({ type: S.tab === 'tv' ? 'tv' : 'movie', id: text });
     S.q = text;
-    if (S.tab === 'episodes' || S.tab === 'continue') {
-      S.tab = 'movie';
-      document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'movie'));
-      moveInk();
-    }
+    stopPlayer();
     showView('browse');
     loadCatalog(1);
   };
-  $('home').onclick = () => { showView('browse'); if (!S.items.length) loadCatalog(1); };
-  $('back').onclick = () => { stopPlayer(); showView('browse'); if (!S.items.length) loadCatalog(1); };
+  $('home').onclick = () => { stopPlayer(); showView('browse'); setTab('home'); };
+  $('back').onclick = () => {
+    stopPlayer();
+    if (S.overviewItem) showView('overview');
+    else { showView('browse'); if (!$('rails').children.length && !$('cards').children.length) loadCatalog(1); }
+  };
 
   function openItem(item) {
     if (!item) return;
-    const media = item.media === 'tv' || item.type === 'tv' || item.type === 'episode' || item.name || item.show_title ? 'tv' : 'movie';
     openTitle({
-      type: media,
+      type: mediaOf(item),
       id: item.imdb_id || String(item.tmdb_id || item.id),
       season: item.season ? Number(item.season) : null,
       episode: item.episode ? Number(item.episode) : null
     });
   }
 
+  /* ------------------------------------------------------------- search */
+
+  const SEARCH = { mode: 'titles', timer: 0, serial: 0, trending: null };
+  const recentSearches = () => store.json('vidsrc.searches', []);
+
+  function paintRecent() {
+    const list = recentSearches();
+    $('recentBox').hidden = !list.length;
+    $('recentChips').innerHTML = list.map((q) => `<span class="recent-chip"><button type="button" data-recent="${esc(q)}">${esc(q)}</button><button type="button" data-forget="${esc(q)}" aria-label="Remove">×</button></span>`).join('');
+  }
+
+  function rememberSearch(q) {
+    const list = [q, ...recentSearches().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+    store.set('vidsrc.searches', JSON.stringify(list));
+    paintRecent();
+  }
+
+  function setSearchMode(mode) {
+    SEARCH.mode = mode;
+    $('searchModes').querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    $('bigQ').placeholder = mode === 'ai' ? 'Describe it: “a cozy 90s mystery”, “mind-bending sci-fi like Inception”…' : 'Search for movies & TV shows…';
+    $('bigQ').focus();
+    if ($('bigQ').value.trim()) runSearch(true);
+  }
+
+  function grid(items, label, icon = 'trend') {
+    $('searchLabel').querySelector('span').textContent = label;
+    $('searchLabel').dataset.icon = icon;
+    $('searchGrid').innerHTML = items.length ? items.map((x, i) => cardHtml(x, i)).join('') : '<p class="status">Nothing matched. Try other words.</p>';
+  }
+
+  async function showTrendingGrid() {
+    if (!SEARCH.trending) {
+      const [m, t] = await Promise.all([
+        api('/catalog/trending/movie?time_window=week&page=1').catch(() => ({ results: [] })),
+        api('/catalog/trending/tv?time_window=week&page=1').catch(() => ({ results: [] }))
+      ]);
+      const movies = (m.results || []).map((x) => ({ ...x, media: 'movie' }));
+      const shows = (t.results || []).map((x) => ({ ...x, media: 'tv' }));
+      SEARCH.trending = movies.flatMap((x, i) => [x, shows[i]]).filter((x) => x && x.poster);
+    }
+    if (!$('bigQ').value.trim()) grid(SEARCH.trending, 'Trending this week');
+  }
+
+  async function runSearch(commit = false) {
+    const q = $('bigQ').value.trim();
+    const serial = ++SEARCH.serial;
+    if (!q) return showTrendingGrid();
+    if (commit) rememberSearch(q);
+    $('searchGrid').innerHTML = Array.from({ length: 12 }, (_, i) => `<div class="card skel" style="--i:${i}"><div class="art"></div><strong></strong><small></small></div>`).join('');
+    if (SEARCH.mode === 'ai') {
+      $('searchLabel').querySelector('span').textContent = 'Thinking…';
+      const data = await api(`/ai/search?${new URLSearchParams({ q })}`).catch(() => ({ results: [] }));
+      if (serial !== SEARCH.serial) return;
+      return grid((data.results || []).filter((x) => x.poster), data.source === 'claude' ? `Claude's picks for “${q}”` : `Picks for “${q}”`, 'spark');
+    }
+    const [m, t] = await Promise.all([
+      api(`/catalog/search/movie?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] })),
+      api(`/catalog/search/tv?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] }))
+    ]);
+    if (serial !== SEARCH.serial) return;
+    const items = [...(m.results || []).map((x) => ({ ...x, media: 'movie' })), ...(t.results || []).map((x) => ({ ...x, media: 'tv' }))]
+      .filter((x) => x.poster && x.adult !== true)
+      .sort((a, b) => (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0)).slice(0, 36);
+    grid(items, `Results for “${q}”`, 'search');
+  }
+
+  function openSearch() {
+    stopPlayer();
+    document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.classList.remove('active'));
+    $('searchBtn').classList.add('active');
+    moveInk();
+    showView('search');
+    paintRecent();
+    showTrendingGrid();
+    setTimeout(() => $('bigQ').focus(), 50);
+  }
+
+  $('searchBtn').onclick = openSearch;
+  $('searchModes').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) setSearchMode(b.dataset.mode); };
+  $('bigFind').onsubmit = (e) => {
+    e.preventDefault();
+    const q = $('bigQ').value.trim();
+    if (C.idKind(q)) return openTitle({ type: 'movie', id: q });
+    runSearch(true);
+  };
+  $('bigQ').addEventListener('input', () => {
+    clearTimeout(SEARCH.timer);
+    // Titles search as you type; AI search waits for Enter.
+    if (SEARCH.mode === 'titles') SEARCH.timer = setTimeout(() => runSearch(false), 320);
+    else if (!$('bigQ').value.trim()) showTrendingGrid();
+  });
+  $('recentChips').onclick = (e) => {
+    const pick = e.target.closest('[data-recent]');
+    const forget = e.target.closest('[data-forget]');
+    if (forget) {
+      store.set('vidsrc.searches', JSON.stringify(recentSearches().filter((x) => x !== forget.dataset.forget)));
+      return paintRecent();
+    }
+    if (pick) { $('bigQ').value = pick.dataset.recent; runSearch(true); }
+  };
+  $('recentClear').onclick = () => { store.set('vidsrc.searches', ''); paintRecent(); };
+
+  /* ----------------------------------------------------------- overview */
+
+  async function openOverview(item) {
+    if (!item) return;
+    const media = mediaOf(item);
+    const id = item.imdb_id || String(item.tmdb_id || item.id);
+    if (!C.idKind(id)) return toast('This title has no ID to look up.', 'bad');
+    S.overviewItem = { ...item, media, id };
+    const serial = ++S.overviewSerial;
+    showView('overview');
+    paintOverview(S.overviewItem);
+    $('ovSeries').innerHTML = '';
+    $('ovLike').innerHTML = skeletons(8);
+    $('ovSeriesBlock').hidden = true;
+    $('ovLikeBlock').hidden = false;
+    const meta = await api(`/catalog/meta/${media}/${encodeURIComponent(id)}`).catch(() => null);
+    if (serial !== S.overviewSerial) return;
+    if (meta && meta.title) {
+      S.overviewItem = { ...S.overviewItem, ...meta, backdrops: meta.backdrops?.length ? meta.backdrops : S.overviewItem.backdrops, media, id };
+      paintOverview(S.overviewItem);
+    }
+    const key = media === 'movie' ? C.progressKey(meta?.imdb_id || id) : null;
+    const last = media === 'tv' ? store.json(`last_${id}`, null) : null;
+    const saved = key ? Number(store.get(key, '0')) || 0 : 0;
+    $('ovPlay').lastChild.textContent = saved > 15 ? ` Continue from ${C.clock(saved)}` : last ? ` Continue S${last.season} · E${last.episode}` : ' Play';
+    if (media === 'movie') {
+      api(`/ai/franchise/movie/${encodeURIComponent(id)}`).then((data) => {
+        if (serial !== S.overviewSerial) return;
+        const parts = (data.results || []).map((x) => ({ ...x, media: 'movie', current: String(x.tmdb_id) === String(meta?.tmdb_id) || x.imdb_id === meta?.imdb_id }));
+        if (parts.length < 2) return;
+        $('ovSeriesBlock').hidden = false;
+        $('ovSeriesBlock').querySelector('h2').textContent = data.key ? `The ${data.key} collection` : 'In this series';
+        $('ovSeries').innerHTML = parts.map((x, i) => cardHtml(x, i)).join('');
+        syncRails($('overview'));
+        $('ovSeries').querySelector('.card .q')?.closest('.card')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+      }).catch(() => {});
+    }
+    api(`/ai/similar/${media}/${encodeURIComponent(id)}`).then((data) => {
+      if (serial !== S.overviewSerial) return;
+      $('ovLikeNote').textContent = data.source === 'claude' ? 'Picked by Claude' : 'Matched by plot and mood';
+      $('ovLike').innerHTML = (data.results || []).map((x, i) => cardHtml(x, i)).join('') || '<p class="status">No recommendations yet.</p>';
+      syncRails($('overview'));
+    }).catch(() => { $('ovLikeBlock').hidden = true; });
+  }
+
+  function paintOverview(x) {
+    const art = img(x.backdrops?.[0] || x.backdrop || x.poster, 'w1280');
+    $('ovArt').style.backgroundImage = art ? `url("${art.replace(/"/g, '')}")` : '';
+    if (x.poster) $('ovPoster').src = img(x.poster, 'w500');
+    else $('ovPoster').removeAttribute('src');
+    $('ovTitle').textContent = titleOf(x);
+    $('ovTagline').textContent = x.tagline || '';
+    const rating = Number(x.rating || x.vote_average) || 0;
+    const runtime = Number(x.runtime) ? `${Math.floor(x.runtime / 60) ? `${Math.floor(x.runtime / 60)}h ` : ''}${x.runtime % 60}m` : '';
+    const released = x.release_date || x.first_air_date;
+    const upcoming = released && released > new Date().toISOString().slice(0, 10);
+    $('ovMeta').innerHTML = [
+      rating ? `<span class="fact strong">★ ${rating.toFixed(1)}</span>` : '',
+      `<span class="fact">${esc([yearOf(x), x.media === 'tv' ? 'Series' : 'Film', runtime].filter(Boolean).join(' · '))}</span>`,
+      released ? `<span class="pill-fact ${upcoming ? 'soon' : ''}">${upcoming ? 'Coming' : 'Released'} ${esc(releaseLabel(released))}</span>` : '',
+      ...(x.genres || []).slice(0, 3).map((g) => `<span class="pill-fact">${esc(g)}</span>`)
+    ].join('');
+    $('ovPlot').textContent = x.overview || x.plot || 'No overview yet.';
+    const cast = (x.cast || []).filter((c) => c && c.name).slice(0, 12);
+    $('ovCastBlock').hidden = !cast.length;
+    $('ovCast').innerHTML = cast.map((c) => `<span class="cast-chip">${c.profile ? `<img src="${esc(img(c.profile, 'w185'))}" alt="" loading="lazy">` : '<i></i>'}
+      <span><b>${esc(c.name)}</b>${c.character ? `<small>${esc(c.character)}</small>` : ''}</span></span>`).join('');
+    document.title = `${titleOf(x)} · Nebula`;
+  }
+
+  $('ovPlay').onclick = () => openItem(S.overviewItem);
+  $('ovBack').onclick = () => { S.overviewItem = null; showView('browse'); if (!$('rails').children.length && !$('cards').children.length) loadCatalog(1); };
+
   function showView(name) {
     const apply = () => {
-      $('browse').hidden = name !== 'browse';
-      $('watch').hidden = name !== 'watch';
+      for (const view of ['browse', 'search', 'overview', 'watch']) $(view).hidden = name !== view;
+      if (name !== 'search') $('searchBtn').classList.remove('active');
       document.body.classList.toggle('watching', name === 'watch');
-      window.scrollTo({ top: 0 });
+      document.body.dataset.view = name;
+      window.scrollTo({ top: 0, behavior: 'instant' });
     };
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
-    else apply();
+    // Synchronous switch; each view fades in with its own CSS animation.
+    apply();
   }
 
   /* ======================================================== watch / embed */
 
-  const provider = () => (config.vidsrc.enabled ? $('provider').value : '2embed');
+  // CineSrc is the only player. The provider select stays in the DOM for older settings.
+  const provider = () => 'cinesrc';
   const isVidsrc = () => provider() === 'vidsrc';
+  const isCine = () => provider() === 'cinesrc';
+  // Providers that accept remote commands and report events.
+  const remote = () => isVidsrc() || isCine();
+  const providerLabel = () => ({ cinesrc: 'CineSrc', vidsrc: 'VidSrc', '2embed': '2Embed' }[provider()]);
   const resumeId = () => S.info?.imdb_id || S.info?.tmdb_id || S.id;
   const currentKey = () => (S.type === 'tv' && !S.whole && S.season ? C.progressKey(resumeId(), S.season, S.episode) : C.progressKey(resumeId()));
 
@@ -498,6 +770,13 @@
     }
     const host = selectedHost();
     if (host && isVidsrc()) p.set('host', host);
+    if (isCine()) {
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      if (/^#[0-9a-f]{6}$/i.test(accent)) p.set('color', accent);
+      const quality = store.get('vidsrc.quality', '');
+      if (quality) p.set('quality', quality);
+      p.set('autoplay', '1');
+    }
     return p;
   }
 
@@ -524,45 +803,53 @@
     } catch (error) {
       if (serial !== S.serial) return;
       const actions = [{ label: 'Retry', run: () => load({ startAt: start }) }];
-      if (isVidsrc()) actions.push({ label: 'Use 2Embed', run: () => switchProvider('2embed') });
       veil(error.status === 400 ? error.message : 'The provider could not be reached. It may be down or blocked on your network.', actions, true);
-      toast(error.status === 400 ? error.message : 'Provider unreachable. Try another mirror or 2Embed.', 'bad');
+      toast(error.status === 400 ? error.message : 'CineSrc could not be reached. Check your connection and retry.', 'bad');
       return;
     }
     if (serial !== S.serial) return;
     S.info = { ...(S.info || {}), ...data };
-    if (fresh) {
-      const resumeAt = initial || Number(store.get(currentKey(), '0')) || 0;
-      if (resumeAt > 15) showResume(resumeAt);
+    // Auto-continue: a fresh open picks up where the viewer left off.
+    let resumed = 0;
+    if (fresh && !initial && data.embed_url) {
+      const saved = Number(store.get(currentKey(), '0')) || 0;
+      if (saved > 15) {
+        const url = new URL(data.embed_url);
+        if (isCine()) { url.searchParams.set('t', String(Math.floor(saved))); url.searchParams.set('continueprompt', 'false'); }
+        else if (isVidsrc()) url.searchParams.set('startAt', String(Math.floor(saved)));
+        if (remote()) { data.embed_url = url.href; resumed = saved; }
+      }
     }
     renderAbout();
     if (S.type === 'tv') renderEpisodes();
     if (!data.available || !data.embed_url) {
       const actions = [];
-      if (isVidsrc() && data.alternatives?.['2embed']) actions.push({ label: 'Try 2Embed', run: () => switchProvider('2embed') });
-      veil(`${data.title || 'This title'} is not available from ${isVidsrc() ? 'VidSrc' : '2Embed'}${S.season ? ` (S${S.season}E${S.episode})` : ''}.`, actions, true);
+      veil(`${data.title || 'This title'} is not available from ${providerLabel()}${S.season ? ` (S${S.season}E${S.episode})` : ''}.`, actions.slice(0, 2), true);
       setDeckEnabled(false, 'Nothing to control yet.');
       return;
     }
     // Saved progress key may change once the IMDb ID is known.
-    S.progress = start;
+    S.progress = resumed || start;
     S.duration = 0;
     S.ready = false;
     paintProgress();
     paintStatus('loading');
-    setDeckEnabled(false, isVidsrc()
+    setDeckEnabled(false, remote()
       ? 'Press play in the video to unlock these controls.'
       : '2Embed uses its own on-screen controls. Switch source to VidSrc for these controls.');
     S.origin = new URL(data.embed_url).origin;
     const frame = $('screen');
     frame.src = data.embed_url;
+    if (resumed) {
+      toast(`Continuing from ${C.clock(resumed)}`, 'info', [{ label: 'Start over', run: () => { store.set(currentKey(), ''); load({ startAt: 0 }); } }]);
+    }
     clearTimeout(S.loadTimer);
     S.loadTimer = setTimeout(() => {
       if (serial !== S.serial) return;
       veil('The player is taking a long time. The host may be slow or blocked.', [
         { label: 'Keep waiting', run: () => unveil() },
         ...(isVidsrc() && config.vidsrc.mirrors.length > 1 ? [{ label: 'Next mirror', run: nextMirror }] : []),
-        ...(isVidsrc() ? [{ label: 'Use 2Embed', run: () => switchProvider('2embed') }] : [])
+        { label: 'Reload', run: () => load({ startAt: S.progress }) }
       ], true);
     }, 20000);
     frame.onload = () => {
@@ -637,7 +924,8 @@
     $('plot').textContent = i.overview || '';
     $('badges').innerHTML = '';
     if (i.poster) $('poster').src = img(i.poster, 'w342');
-    const quality = isVidsrc() ? i.quality || 'Auto' : 'Auto';
+    const pref = store.get('vidsrc.quality', '');
+    const quality = isCine() ? (pref ? `${pref}p` : 'Auto') : isVidsrc() ? i.quality || 'Auto' : 'Auto';
     $('qualityBtn').textContent = quality;
     $('qualityNow').textContent = quality;
     const art = i.backdrop || i.still || i.poster;
@@ -682,7 +970,20 @@
 
   function send(action, value) {
     const frame = $('screen');
-    if (!S.origin || !frame.contentWindow || !isVidsrc()) return false;
+    if (!S.origin || !frame.contentWindow || !remote()) return false;
+    if (isCine()) {
+      // Translate VidSrc-style actions to CineSrc commands.
+      const step = /^seek([+-])(d+)$/.exec(action);
+      const abs = /^seek(d+)$/.exec(action);
+      const command = action === 'play' ? ['play'] : action === 'pause' ? ['pause']
+        : action === 'mute' ? ['setMuted', [true]] : action === 'unmute' ? ['setMuted', [false]]
+          : step ? ['seek', [Math.max(0, S.progress + Number(step[1] + step[2]))]]
+            : abs ? ['seek', [Number(abs[1])]]
+              : action === 'rate' ? ['setPlaybackRate', [Math.min(2, Number(value) || 1)]] : null;
+      if (!command) return false;
+      frame.contentWindow.postMessage({ type: 'cinesrc:command', command: command[0], args: command[1] || [] }, S.origin);
+      return true;
+    }
     const message = { player: true, action };
     if (value !== undefined) message.value = value;
     frame.contentWindow.postMessage(message, S.origin);
@@ -738,7 +1039,7 @@
   $('speedList').onclick = (e) => {
     const b = e.target.closest('[data-rate]');
     if (!b) return;
-    if (!S.ready && isVidsrc()) toast('Speed applies once the video is playing.', 'warn');
+    if (!S.ready && remote()) toast('Speed applies once the video is playing.', 'warn');
     setRate(b.dataset.rate);
     closePop();
   };
@@ -811,12 +1112,31 @@
   /* ------------------------------------------------------- player events */
 
   let lastSave = 0;
+
+  /** CineSrc events → the PLAYER_EVENT shape the rest of the player understands. */
+  function cineEvent(msg) {
+    const kind = msg.type.slice(8);
+    if (kind === 'error') {
+      toast('The player hit a problem loading this stream.', 'bad', [{ label: 'Reload', run: () => load({ startAt: S.progress }) }]);
+      return null;
+    }
+    if (kind === 'nextepisode' && msg.season && msg.episode) {
+      return { type: 'PLAYER_EVENT', data: { player_status: 'playing', player_progress: 0, player_duration: S.duration,
+        player_info: { season: msg.season, episode: msg.episode } } };
+    }
+    const status = { ready: 'paused', play: 'playing', timeupdate: 'playing', pause: 'paused', seeked: 'seeked', ended: 'completed', loadedmetadata: 'paused' }[kind];
+    if (!status) return null;
+    if (kind === 'timeupdate' && S.status === 'paused') S.status = 'playing';
+    return { type: 'PLAYER_EVENT', data: { player_status: status, player_progress: Number(msg.currentTime ?? S.progress) || 0,
+      player_duration: Number(msg.duration ?? S.duration) || 0, player_info: { season: S.season, episode: S.episode } } };
+  }
   window.addEventListener('message', (event) => {
     if (event.source === parent && event.data?.type === 'online-state') return applyParentState(event.data.settings);
     // Nebula tools (sleep timer) can pause playback through the wrapper.
     if (event.source === parent && event.data?.type === 'online-control' && ['pause', 'play', 'mute', 'unmute'].includes(event.data.action)) return send(event.data.action);
     if (event.source !== $('screen').contentWindow) return;
-    const msg = event.data;
+    let msg = event.data;
+    if (msg && typeof msg.type === 'string' && msg.type.startsWith('cinesrc:')) msg = cineEvent(msg);
     if (!msg || msg.type !== 'PLAYER_EVENT' || !msg.data) return;
     const d = msg.data;
     const status = String(d.player_status || '');
@@ -997,6 +1317,8 @@
 
   function syncProviderUi() {
     const vs = isVidsrc();
+    $('panel').classList.toggle('cine', isCine());
+    $('qualityPref').value = store.get('vidsrc.quality', '');
     $('mirror').disabled = !vs;
     $('panel').classList.toggle('no-vidsrc', !vs);
   }
@@ -1010,6 +1332,7 @@
   }
 
   $('provider').onchange = () => switchProvider($('provider').value);
+  $('qualityPref').onchange = () => { store.set('vidsrc.quality', $('qualityPref').value); renderAbout(); rebuild('quality'); };
   $('mirror').onchange = () => {
     $('customBox').hidden = $('mirror').value !== 'custom';
     store.set(C.KEYS.host, $('mirror').value);
@@ -1057,7 +1380,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === '/') { e.preventDefault(); $('q').focus(); return; }
+    if (e.key === '/') { e.preventDefault(); openSearch(); return; }
     if ($('watch').hidden) return;
     const k = e.key.toLowerCase();
     if (k === 'escape' && (drawerOpen() || !$('speedPop').hidden)) e.stopPropagation();
@@ -1114,16 +1437,18 @@
   }
 
   async function boot() {
+    if (query.get('embedded') === '1') document.body.classList.add('embedded');
     applyAccent();
     applyNebulaPrefs();
     try {
       Object.assign(config, await api('/config'));
     } catch { /* offline: keep defaults */ }
     if (!config.vidsrc.enabled) {
-      $('provider').value = '2embed';
+      $('provider').value = 'cinesrc';
       $('provider').querySelector('[value="vidsrc"]').disabled = true;
     } else {
-      $('provider').value = store.get(C.KEYS.provider, query.get('provider') || 'vidsrc') === '2embed' ? '2embed' : 'vidsrc';
+      const chosen = store.get(C.KEYS.provider, query.get('provider') || 'cinesrc');
+      $('provider').value = ['cinesrc', 'vidsrc', '2embed'].includes(chosen) ? chosen : 'cinesrc';
     }
     renderMirrors();
     syncProviderUi();
@@ -1188,6 +1513,6 @@
   }
   smoothWheel(window, () => matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  window.NebulaPlayer = { state: S, store, send, load, rebuild, openTitle, precheckSubtitle, toast, langsState };
+  window.NebulaPlayer = { openOverview, showView, state: S, store, send, load, rebuild, openTitle, precheckSubtitle, toast, langsState };
   boot();
 })();

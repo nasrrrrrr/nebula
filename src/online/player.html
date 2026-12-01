@@ -17,16 +17,21 @@
     </button>
 
     <nav class="tabs" id="tabs" aria-label="Catalog">
-      <button type="button" data-tab="movie" class="active">Movies</button>
-      <button type="button" data-tab="tv">Shows</button>
-      <button type="button" data-tab="episodes">New episodes</button>
-      <button type="button" data-tab="continue">Continue</button>
+      <button type="button" data-tab="home" class="active">Home</button>
+      <button type="button" data-tab="movie">Movies</button>
+      <button type="button" data-tab="tv">Series</button>
+      <button type="button" data-tab="upcoming">Coming soon</button>
+      <button type="button" data-tab="continue">My list</button>
       <span class="tab-ink" aria-hidden="true"></span>
     </nav>
 
-    <form class="find" id="find" role="search">
+    <div class="bar-icons">
+      <button type="button" class="icon-round" id="searchBtn" aria-label="Search" title="Search (/)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
+    </div>
+
+    <form class="find" id="find" role="search" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-      <input id="q" type="search" placeholder="Search titles, or paste an IMDb / TMDB ID" autocomplete="off" spellcheck="false" aria-label="Search" />
+      <input id="q" type="search" placeholder="Search a title or describe a mood: “cozy 90s mystery”" autocomplete="off" spellcheck="false" aria-label="Search" />
       <kbd>/</kbd>
     </form>
   </header>
@@ -43,13 +48,15 @@
           <p id="heroPlot" class="plot"></p>
           <div class="row">
             <button class="btn primary" id="heroPlay" type="button"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>Watch now</button>
-            <button class="btn glass" id="heroNext" type="button">Next pick</button>
+            <button class="btn glass" id="heroNext" type="button">More info</button>
           </div>
         </div>
         <div class="hero-dots" id="heroDots"></div>
       </div>
 
-      <div class="shelf-head">
+      <div class="rails" id="rails"></div>
+
+      <div class="shelf-head" id="gridHead" hidden>
         <h2 id="shelfTitle">Trending</h2>
         <div class="chips" id="windowChips">
           <button type="button" data-window="day">Today</button>
@@ -60,6 +67,72 @@
       <p class="status" id="catalogStatus" role="status"></p>
       <div class="cards" id="cards"></div>
       <div class="more"><button class="btn glass" id="more" type="button" hidden>Load more</button></div>
+    </section>
+
+    <!-- ============================================================ search -->
+    <section id="search" class="view" hidden>
+      <div class="search-glow" aria-hidden="true"></div>
+      <div class="search-hero">
+        <h1>What would you like to watch?</h1>
+        <div class="mode-chips" id="searchModes" role="tablist">
+          <button type="button" data-mode="titles" class="active"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Titles</button>
+          <button type="button" data-mode="ai"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></svg>AI Search</button>
+        </div>
+        <form class="big-find" id="bigFind" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="bigQ" type="search" placeholder="Search for movies & TV shows…" autocomplete="off" spellcheck="false" aria-label="Search" />
+        </form>
+        <div class="recent" id="recentBox" hidden>
+          <div class="recent-head"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Recent searches</span><button type="button" id="recentClear">Clear</button></div>
+          <div class="recent-chips" id="recentChips"></div>
+        </div>
+      </div>
+      <div class="search-results">
+        <h3 id="searchLabel"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6" /></svg><span>Trending this week</span></h3>
+        <div class="cards" id="searchGrid"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================== overview -->
+    <section id="overview" class="view" hidden>
+      <div class="ov-backdrop" id="ovArt" aria-hidden="true"></div>
+      <div class="ov-main">
+        <button class="ctl back" id="ovBack" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg> Back</button>
+        <div class="ov-layout">
+          <img class="ov-poster" id="ovPoster" alt="" />
+          <div class="ov-info">
+            <span class="eyebrow" id="ovEyebrow" hidden></span>
+            <h1 id="ovTitle"></h1>
+            <p class="tagline" id="ovTagline"></p>
+            <div class="ov-facts" id="ovMeta"></div>
+            <div class="row ov-actions">
+              <button class="btn primary" id="ovPlay" type="button"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg> Play</button>
+            </div>
+            <h4>Overview</h4>
+            <p class="ov-plot" id="ovPlot"></p>
+            <div id="ovCastBlock" hidden>
+              <h4>Cast</h4>
+              <div class="ov-cast" id="ovCast"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="rail-block" id="ovSeriesBlock" hidden>
+        <div class="rail-head"><h2>In this series</h2></div>
+        <div class="rail-wrap">
+          <button class="rail-arrow prev" type="button" aria-label="Scroll left">‹</button>
+          <div class="rail" id="ovSeries"></div>
+          <button class="rail-arrow next" type="button" aria-label="Scroll right">›</button>
+        </div>
+      </section>
+      <section class="rail-block" id="ovLikeBlock">
+        <div class="rail-head"><h2>More like this</h2><small id="ovLikeNote"></small></div>
+        <div class="rail-wrap">
+          <button class="rail-arrow prev" type="button" aria-label="Scroll left">‹</button>
+          <div class="rail" id="ovLike"></div>
+          <button class="rail-arrow next" type="button" aria-label="Scroll right">›</button>
+        </div>
+      </section>
     </section>
 
     <!-- ============================================================= watch -->
@@ -76,14 +149,14 @@
           <div class="badges" id="badges"></div>
           <div class="top-actions">
             <button class="chip" id="qualityBtn" type="button" title="Quality and source">Auto</button>
-            <button class="chip" id="ccBtn" type="button" title="Subtitles">CC</button>
+            <button class="chip" id="ccBtn" type="button" hidden>CC</button>
             <button class="ctl" id="epBtn" type="button" title="Episodes" aria-label="Episodes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button>
             <button class="ctl" id="moreBtn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></button>
           </div>
         </header>
 
         <div class="stage" id="stage">
-          <iframe id="screen" title="Video player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
+          <iframe id="screen" title="Video player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; screen-wake-lock" allowfullscreen referrerpolicy="origin"></iframe>
           <div class="stage-veil" id="veil">
             <div class="spinner" aria-hidden="true"><i></i><i></i><i></i></div>
             <p id="veilText">Loading player…</p>
@@ -158,15 +231,15 @@
       <aside class="panel drawer" id="panel" aria-label="Player settings">
         <div class="drawer-head">
           <div class="seg" role="tablist" id="seg">
-            <button type="button" role="tab" data-pane="subs" class="active">Subtitles</button>
             <button type="button" role="tab" data-pane="episodes" id="segEpisodes">Episodes</button>
-            <button type="button" role="tab" data-pane="source">Quality</button>
+            <button type="button" role="tab" data-pane="source" class="active">Quality</button>
             <button type="button" role="tab" data-pane="playback">Settings</button>
           </div>
           <button class="ctl" id="drawerClose" type="button" aria-label="Close">✕</button>
         </div>
 
-        <div class="pane active" data-pane="subs">
+        <div class="pane" data-pane="subs" hidden>
+          <p class="hint cine-note">CineSrc picks subtitle tracks inside the video: use its CC button. The languages below apply to VidSrc.</p>
           <h3>Subtitle language</h3>
           <p class="hint">Up to 3, in order. The first one available is used.</p>
           <ol class="langs" id="langList"></ol>
@@ -208,23 +281,27 @@
           <ul class="eps" id="eps"></ul>
         </div>
 
-        <div class="pane" data-pane="source">
+        <div class="pane active" data-pane="source">
           <div class="quality-now"><span>Stream quality</span><strong id="qualityNow">Auto</strong></div>
-          <p class="hint">The provider streams the best quality it has for this title. Switch source if playback stutters or fails.</p>
-          <label>Source
+          <p class="hint">Streams in the best quality available. Pick a preferred quality if your connection struggles. You can also change it from the gear inside the video.</p>
+          <label hidden>Source
             <select id="provider">
-              <option value="vidsrc">VidSrc · subtitles, controls, resume</option>
+              <option value="cinesrc">CineSrc · main source, auto-continue</option>
+              <option value="vidsrc">VidSrc · subtitle languages, mirrors</option>
               <option value="2embed">2Embed · its own player</option>
             </select>
           </label>
-          <label>Server
+          <label>Preferred quality
+            <select id="qualityPref"><option value="">Auto</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select>
+          </label>
+          <label hidden>Server
             <select id="mirror"></select>
           </label>
           <div class="custom" id="customBox" hidden>
             <label>Custom domain <input id="customHost" placeholder="https://watch.example.com" spellcheck="false" /></label>
             <p class="hint">CNAME <code>@</code> → <code>vidsrc-ip.com</code> (Cloudflare, Proxied) with SSL/TLS set to <b>Flexible</b>. Fewer ads, no logo, direct autoplay.</p>
           </div>
-          <button class="btn primary block" id="applySource" type="button">Reload with this source</button>
+          <button class="btn primary block" id="applySource" type="button" hidden>Reload</button>
           <p class="hint dim" id="sourceInfo"></p>
           <ul class="perks" hidden></ul>
         </div>
@@ -232,7 +309,7 @@
         <div class="pane" data-pane="playback">
           <label class="switch line"><input type="checkbox" id="autonext" /><span></span>Auto-play next episode</label>
           <label class="switch line"><input type="checkbox" id="autoplay" /><span></span>Autoplay</label>
-          <p class="hint">Without a custom domain the video still shows a play button first.</p>
+          <p class="hint">Starts playing as soon as the video loads. Titles you left halfway continue where you stopped.</p>
           <h3>Jump to time</h3>
           <form class="jump" id="jump">
             <input id="jumpTo" inputmode="numeric" placeholder="1:23:45" aria-label="Seek to timestamp" data-ctl />

@@ -118,7 +118,7 @@ function runCommand(index) {
 }
 
 // Keys the online player may mirror into Nebula (per profile).
-const ONLINE_KEY = /^(vidsrc\.(sub\.(dsLang|url|label|lang)|rate|autoplay|autonext|provider|host|customHost|recent|pv)|progress_(tt)?\d+(_\d+_\d+)?|last_(tt)?\d+)$/;
+const ONLINE_KEY = /^(vidsrc\.(sub\.(dsLang|url|label|lang)|rate|autoplay|autonext|provider|host|customHost|recent|pv|quality)|progress_(tt)?\d+(_\d+_\d+)?|last_(tt)?\d+)$/;
 
 function bindWorkspace() {
   window.addEventListener('message', event => {

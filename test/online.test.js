@@ -246,3 +246,65 @@ test('update helpers: version compare and latest.yml', () => {
   assert.equal(yml.version, '2.3.0');
   assert.equal(yml.path, 'Nebula-Setup-2.3.0.exe');
 });
+
+/* ------------------------------------------------------- CineSrc, AI, upcoming */
+
+const vibe = require('../src/ai/vibe');
+
+test('CineSrc: TMDB-only embed, auto-continue, accent colour, quality', async () => {
+  fresh();
+  const film = await get('/play/movie/tt1300854?provider=cinesrc&startAt=754&color=%23e5383b&quality=720');
+  const url = new URL(film.body.embed_url);
+  assert.equal(url.origin, 'https://cinesrc.st');
+  assert.equal(url.pathname, '/embed/movie/68721', 'IMDb ID is converted to the TMDB ID');
+  assert.equal(url.searchParams.get('t'), '754');
+  assert.equal(url.searchParams.get('continueprompt'), 'false');
+  assert.equal(url.searchParams.get('color'), '#e5383b');
+  assert.equal(url.searchParams.get('quality'), '720');
+  const ep = await get('/play/tv/tt0944947/2/3?provider=cinesrc&autonext=1');
+  const epUrl = new URL(ep.body.embed_url);
+  assert.equal(epUrl.pathname, '/embed/tv/1399');
+  assert.equal(epUrl.searchParams.get('s'), '2');
+  assert.equal(epUrl.searchParams.get('e'), '3');
+  assert.equal(epUrl.searchParams.get('autonext'), 'true');
+  const missing = await get('/play/movie/tt99999999?provider=cinesrc');
+  assert.equal(missing.body.available, false);
+});
+
+test('Coming soon lists only unreleased titles', async () => {
+  fresh();
+  const { status, body } = await get('/catalog/upcoming/movie');
+  assert.equal(status, 200);
+  assert.deepEqual(body.results.map((x) => x.title), ['Future Film']);
+});
+
+test('franchise keys find the series name', () => {
+  assert.equal(vibe.franchiseKeys('Rise of the Planet of the Apes')[0], 'Planet of the Apes');
+  assert.equal(vibe.franchiseKeys('Harry Potter and the Goblet of Fire')[0], 'Harry Potter');
+  assert.equal(vibe.franchiseKeys('John Wick: Chapter 2')[0], 'John Wick');
+  assert.equal(vibe.franchiseKeys('Toy Story 3')[0], 'Toy Story');
+});
+
+test('vibe matcher ranks by plot and genre, and parses moods', () => {
+  const seed = { overview: 'A chimpanzee leads an ape uprising after a virus experiment', genres: ['Science Fiction', 'Action'] };
+  const ranked = vibe.rankByVibe(seed, [
+    { title: 'Romcom', overview: 'Two strangers fall in love in Paris', genres: ['Romance', 'Comedy'], imdb_id: 'a' },
+    { title: 'Ape War', overview: 'Apes rise against humans after a virus spreads', genres: ['Science Fiction', 'Action'], imdb_id: 'b' }
+  ]);
+  assert.equal(ranked[0].title, 'Ape War');
+  const req = vibe.parseRequest('a scary 90s movie about a haunted house');
+  assert.deepEqual(req.genres, ['Horror']);
+  assert.equal(req.from, 1990);
+  assert.equal(req.to, 1999);
+  assert.equal(req.media, 'movie');
+});
+
+test('AI routes answer without a Claude key (local matcher)', async () => {
+  fresh();
+  const status = await get('/ai/status');
+  assert.equal(status.body.claude, false);
+  const search = await get('/ai/search?q=armor%20suit%20action');
+  assert.equal(search.body.source, 'local');
+  assert.ok(Array.isArray(search.body.results));
+  assert.equal((await get('/ai/similar/movie/abc')).status, 400);
+});

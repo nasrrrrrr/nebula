@@ -1,4 +1,8 @@
-# Online playback: VidSrc + 2Embed
+# Online playback: CineSrc, VidSrc + 2Embed
+
+> **Since 2.4 the app plays everything through CineSrc** (`https://cinesrc.st/embed/{movie|tv}/{tmdb_id}`, TV adds `?s=&e=`). The player sends `t` + `continueprompt=false` to continue where you left off, `color` for the accent, `quality`, `autonext` and `autoplay`, listens for `cinesrc:*` events (timeupdate, play, pause, seeked, ended, nextepisode, error) and controls playback with `cinesrc:command` (play, pause, seek, setMuted, setPlaybackRate). IMDb IDs are converted to TMDB IDs through 2Embed. `/play/...?provider=cinesrc` returns the CineSrc embed. The VidSrc and 2Embed routes below remain available to API callers.
+>
+> Extra routes: `/catalog/upcoming/{movie|tv}` (Coming soon), `/ai/search?q=`, `/ai/similar/{movie|tv}/{id}`, `/ai/franchise/movie/{id}`, `/ai/status`.
 
 Nebula plays movies and shows through embeddable players. **2Embed** (`api.2embed.cc`) supplies descriptive metadata and its own player. **VidSrc** (`vidsrc.sh`) supplies playback, availability, quality, subtitles, remote controls and player events. Neither needs an API key or an account.
 

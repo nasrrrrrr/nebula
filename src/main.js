@@ -266,6 +266,8 @@ function createWindow() {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
         fs.mkdirSync(dir, { recursive: true });
+        // Stray clicks on the test window would change what gets captured.
+        mainWindow.setIgnoreMouseEvents(true);
         await wait(600);
         await shot('0-splash');
         await wait(2600);
@@ -275,8 +277,13 @@ function createWindow() {
         await mainWindow.webContents.executeJavaScript('openOnline({ id: "tt1300854", type: "movie" })');
         await wait(7000);
         await shot('2-online');
-        const playerFrame = mainWindow.webContents.mainFrame.framesInSubtree.find((frame) => frame.url.includes('/player.html'));
-        if (playerFrame) {
+        // Look the player frame up fresh for every step: a stale handle throws once its frame is replaced.
+        const playerFrame = { executeJavaScript: async (code) => {
+          const frame = mainWindow.webContents.mainFrame.framesInSubtree.find((f) => f.url.includes('/player.html'));
+          if (!frame) throw new Error('player frame missing at: ' + code.slice(0, 60));
+          return frame.executeJavaScript(code);
+        } };
+        {
           await playerFrame.executeJavaScript("document.getElementById('speedBtn').click()");
           await wait(500);
           await shot('2b-speed');
@@ -284,6 +291,21 @@ function createWindow() {
           await wait(700);
           await shot('2c-drawer');
           await playerFrame.executeJavaScript("document.getElementById('drawerClose').click()");
+          await playerFrame.executeJavaScript("NebulaPlayer.openOverview({ imdb_id: 'tt1318514', title: 'Rise of the Planet of the Apes', media: 'movie' })");
+          await wait(12000);
+          await shot('2d-overview');
+          await playerFrame.executeJavaScript("document.getElementById('ovSeriesBlock').scrollIntoView({ block: 'center' })");
+          await wait(1200);
+          await shot('2e-overview-rows');
+          await playerFrame.executeJavaScript("document.getElementById('home').click()");
+          await wait(7000);
+          await shot('2f-home');
+          await playerFrame.executeJavaScript("document.getElementById('searchBtn').click()");
+          await wait(4000);
+          await shot('2g-search');
+          await playerFrame.executeJavaScript("document.querySelector('[data-mode=\"ai\"]').click(); document.getElementById('bigQ').value = 'a scary movie about a haunted house'; document.getElementById('bigFind').requestSubmit()");
+          await wait(9000);
+          await shot('2h-ai-search');
         }
         await mainWindow.webContents.executeJavaScript('closeOnline(); openCommands(); document.getElementById("command-search").value = ""');
         await wait(800);
@@ -816,8 +838,10 @@ ipcMain.handle('online:url', async () => {
 });
 // Catalog lookups for the renderer (e.g. "Because you watched" rows), without a network hop.
 const { handle: handleOnline } = require('./server/routes');
+// Claude picks use the key from Settings → Preferences → AI (or ANTHROPIC_API_KEY).
+require('./ai').setKeyProvider(() => readState().prefs.anthropicKey || process.env.ANTHROPIC_API_KEY || '');
 ipcMain.handle('online:get', async (_event, route) => {
-  if (typeof route !== 'string' || !/^\/(catalog|availability)\/[\w/.?=&%-]+$/.test(route)) return { status: 400, body: { error: 'Bad route' } };
+  if (typeof route !== 'string' || !/^\/(catalog|availability|ai)\/[\w/.?=&%+-]+$/.test(route)) return { status: 400, body: { error: 'Bad route' } };
   const result = await handleOnline(new URL(route, 'http://127.0.0.1'));
   return { status: result.status, body: result.body };
 });

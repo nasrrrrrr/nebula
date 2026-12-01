@@ -13,6 +13,7 @@ const providers = require('../providers');
 const { vidsrcConfig } = require('../providers/config');
 const { parseId, positiveInt } = require('../providers/ids');
 const { nextEpisode, previousEpisode } = require('../online/core');
+const ai = require('../ai');
 
 const json = (body, status = 200, extra = {}) => ({ status, body, type: 'application/json', ...extra });
 const fail = (status, error) => json({ error }, status);
@@ -27,7 +28,10 @@ function playOptions(params, mediaType) {
     dsLang: pick('ds_lang', cfg.defaultDsLang),
     subUrl: params.get('sub_url') || undefined,
     subLabel: params.get('sub_label') || undefined,
-    subLang: params.get('sub_lang') || undefined
+    subLang: params.get('sub_lang') || undefined,
+    color: params.get('color') || undefined,
+    quality: params.get('quality') || undefined,
+    autoskip: params.get('autoskip') === '1' || undefined
   };
 }
 
@@ -67,24 +71,26 @@ async function play(params, mediaType, id, season, episode) {
   const { meta, available } = await providers.lookup({ mediaType, id, season, episode, playback: provider.name });
   const imdb = meta?.imdb_id || (id.startsWith('tt') ? id : null);
   const tmdb = meta?.tmdb_id || (id.startsWith('tt') ? null : id);
-  const embedId = provider.name === '2embed' ? imdb || tmdb || id : id;
-  const embed = available
+  // 2Embed prefers IMDb IDs, CineSrc only takes TMDB IDs, VidSrc takes either.
+  const idFor = (name) => (name === '2embed' ? imdb || tmdb || id : name === 'cinesrc' ? tmdb : id);
+  const embedId = idFor(provider.name);
+  const embed = available && embedId
     ? provider.getEmbedUrl({ mediaType, id: embedId, season, episode, host, ...options })
     : null;
   const alternatives = {};
   for (const other of providers.list()) {
     if (other.name === provider.name) continue;
     const impl = providers.get(other.name);
-    if (other.name === '2embed' && !imdb && !tmdb) continue;
+    if (!idFor(other.name)) continue;
     try {
       alternatives[other.name] = impl.getEmbedUrl({
-        mediaType, id: other.name === '2embed' ? imdb || tmdb : id, season, episode, ...options
+        mediaType, id: idFor(other.name), season, episode, ...options
       });
     } catch { /* skip */ }
   }
   const seasons = meta?.seasons;
   return json({
-    available,
+    available: Boolean(available && embed),
     provider: provider.name,
     type: season ? 'episode' : mediaType,
     embed_url: embed,
@@ -134,6 +140,18 @@ async function catalog(parts, params) {
     const windowParam = ['day', 'week', 'month'].includes(params.get('time_window')) ? params.get('time_window') : 'week';
     return json(await (media === 'movie' ? te.trending(windowParam, page) : te.trendingTv(windowParam, page)) || { results: [] });
   }
+  if (kind === 'upcoming') {
+    // Titles not out yet, soonest first, gathered from 2Embed's trending lists.
+    const today = new Date().toISOString().slice(0, 10);
+    const lists = await Promise.all(['day', 'week', 'month'].flatMap((w) => [1, 2, 3, 4, 5].map((p) =>
+      (media === 'movie' ? te.trending(w, p) : te.trendingTv(w, p)).catch(() => null))));
+    const seen = new Set();
+    const results = lists.flatMap((d) => d?.results || [])
+      .filter((x) => x && x.poster && (x.status === 'upcoming' || String(x.release_date || x.first_air_date || '') > today))
+      .filter((x) => { const id = x.imdb_id || x.tmdb_id; if (!id || seen.has(id)) return false; seen.add(id); return true; })
+      .sort((a, b) => String(a.release_date || a.first_air_date || '9999').localeCompare(String(b.release_date || b.first_air_date || '9999')));
+    return json({ results, total_pages: 1 });
+  }
   if (kind === 'search') {
     const q = String(params.get('q') || '').trim().slice(0, 160);
     if (!q) return fail(400, 'q is required');
@@ -182,6 +200,20 @@ async function route(url) {
   }
 
   if (path.startsWith('/catalog/')) return catalog(path.split('/').slice(2), params);
+
+  // AI: "more like this", natural-language search, franchise lookup.
+  if (path === '/ai/status') return json({ claude: ai.claudeEnabled() });
+  if (path === '/ai/search') {
+    const q = String(params.get('q') || '').trim();
+    if (!q) return fail(400, 'q is required');
+    return json(await ai.search(q));
+  }
+  const aiRoute = /^\/ai\/(similar|franchise)\/(movie|tv)\/([^/]+)$/.exec(path);
+  if (aiRoute) {
+    const parsed = parseId(aiRoute[3]);
+    if (!parsed) return fail(400, 'Use an IMDb (tt…) or TMDB (numeric) ID');
+    return json(await (aiRoute[1] === 'similar' ? ai.similar(aiRoute[2], parsed.id) : ai.franchise(aiRoute[2], parsed.id)));
+  }
 
   const vidsrcRoute = /^\/(play|availability|latest|ids)(\/|$)/.test(path);
   if (vidsrcRoute && !cfg.enabled) return fail(404, 'VidSrc is disabled (VIDSRC_ENABLED=false)');

@@ -1,6 +1,14 @@
 'use strict';
 
 const releases = {
+  '2.4.0': [
+    'Nebula opens on Watch: a rotating hero, clean rows and one top bar for Library, Downloads, My list, History and Settings.',
+    'CineSrc is the player. Films and episodes continue exactly where you left off.',
+    'Search: find titles as you type, or describe a mood with AI Search. Recent searches are kept.',
+    'Title pages show cast, release date, the whole franchise in order, and More like this picked by plot and mood.',
+    'Coming soon lists films about to be released.',
+    'Add a Claude API key in Settings for smarter picks and mood search.'
+  ],
   '2.3.0': [
     'Downloads: save public-domain films and watch them offline, with a pre-load queue, pause and resume.',
     'Because you watched: recommendation rows on Home based on what you play.',

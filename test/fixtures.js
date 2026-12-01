@@ -37,7 +37,10 @@ const teSeason = (n) => ({
   episodes: Array.from({ length: seasons[n - 1]?.episodes || 0 }, (_, i) => ({ episode_number: i + 1, name: n === 1 && i === 0 ? 'Winter Is Coming' : `Episode ${i + 1}`, air_date: '2011-04-17', still: null }))
 });
 const latest = { result: [{ imdb_id: 'tt39308609', tmdb_id: '1806266', title: 'Frosty Nights 2026', embed_url: 'https://vidsrc.sh/embed/movie?imdb=tt39308609', quality: '1080p', time_added: '2026-11-30 23:10:40' }], pages: 3120 };
-const trending = { page: 1, total_pages: 500, results: [{ title: 'Iron Man 3', year: '2013', imdb_id: 'tt1300854', tmdb_id: 68721, poster: teMovie.poster, backdrops: teMovie.backdrops, genres: ['Action'], plot: 'Tony.' }] };
+const trending = { page: 1, total_pages: 500, results: [
+  { title: 'Iron Man 3', year: '2013', imdb_id: 'tt1300854', tmdb_id: 68721, poster: teMovie.poster, backdrops: teMovie.backdrops, genres: ['Action'], plot: 'Tony Stark builds armor suits.', vote_average: 6.9, vote_count: 22000, status: 'released', release_date: '2013-04-18' },
+  { title: 'Future Film', year: '2099', imdb_id: 'tt9900001', tmdb_id: 990001, poster: teMovie.poster, backdrops: [], genres: ['Drama'], plot: 'Not out yet.', vote_count: 0, status: 'upcoming', release_date: '2099-01-01' }
+] };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 

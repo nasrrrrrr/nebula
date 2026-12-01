@@ -65,10 +65,6 @@ function downloadRowHtml(x) {
 }
 
 function viewDownloads() {
-  const free = freeItems();
-  const notYet = free.filter((f) => !dlFor(f.id));
-  const saved = new Set(state.watchlist || []);
-  const watchlistFree = notYet.filter((f) => saved.has(f.id));
   return `<div class="page">
     <div class="page-head">
       <div><h1 class="page-title">Downloads</h1>
@@ -76,20 +72,7 @@ function viewDownloads() {
       <button class="btn ghost" data-act="dl-open-folder">${icon('folder', 14)} Open folder</button>
     </div>
     <div class="dl-list" id="dl-list">${offline.items.length ? offline.items.map(downloadRowHtml).join('') :
-      `<div class="dl-empty">${icon('download', 22)}<strong>Nothing downloaded yet</strong><span>Pre-load a film below, or press Download on a public-domain film.</span></div>`}</div>
-    <section class="dl-preload">
-      <div class="section-head"><h2>Pre-load for offline</h2>
-        <div class="row-actions">
-          ${watchlistFree.length ? `<button class="btn ghost" data-act="dl-preload-watchlist">Pre-load my watchlist (${watchlistFree.length})</button>` : ''}
-          ${notYet.length ? `<button class="btn ghost" data-act="dl-preload-all">Pre-load all (${notYet.length})</button>` : ''}
-        </div></div>
-      <p class="polish-copy">Public-domain classics from the Internet Archive. Films streamed online through VidSrc or 2Embed can't be saved for offline viewing.</p>
-      <div class="dl-picks">${notYet.map((f, i) => `<div class="dl-pick" style="--i:${i}">
-        <div class="oc-art">${f.poster ? `<img src="${esc(f.poster)}" alt="" loading="lazy">` : ''}</div>
-        <strong>${esc(f.title)}</strong><small>${esc(f.year || '')}</small>
-        <button class="btn ghost" data-act="dl-add" data-id="${esc(f.id)}">${icon('download', 13)} Download</button></div>`).join('') ||
-        '<p class="polish-copy">Every free film is already downloaded.</p>'}</div>
-    </section>
+      `<div class="dl-empty">${icon('download', 22)}<strong>Nothing downloaded yet</strong><span>Press Download on a public-domain film to keep it for offline viewing.</span></div>`}</div>
   </div>`;
 }
 
@@ -144,7 +127,7 @@ function becauseSeeds() {
 
 async function becauseRow(seed) {
   if (!offline.because.has(seed.id)) {
-    offline.because.set(seed.id, api.online(`/catalog/similar/${seed.type}/${seed.id}?page=1`)
+    offline.because.set(seed.id, api.online(`/ai/similar/${seed.type}/${encodeURIComponent(seed.id)}`)
       .then((r) => (r.status === 200 ? (r.body.results || []) : []))
       .catch(() => []));
   }
@@ -194,7 +177,7 @@ function preferencesHtml() {
   const p = state.prefs;
   const withDefault = (key, value) => { if (p[key] === undefined) p[key] = value; };
   withDefault('downloadConcurrency', 2);
-  withDefault('onlineProvider', 'vidsrc');
+  withDefault('onlineProvider', 'cinesrc');
   withDefault('onlineLang', 'en');
   withDefault('homeBecause', 2);
   return `<section class="set-section prefs-extra">
@@ -206,12 +189,18 @@ function preferencesHtml() {
     ${preferenceRow('Downloads at once', 'How many films download at the same time.', 'downloadConcurrency', { 1: 'One', 2: 'Two', 3: 'Three' })}
     ${switchRow('Delete after watching', 'Remove a downloaded film once you finish it.', 'downloadAutoDelete', false)}
     <h3 class="set-h3">Watch online</h3>
-    ${preferenceRow('Default source', 'Where the online player starts.', 'onlineProvider', { vidsrc: 'VidSrc', '2embed': '2Embed' })}
+    ${preferenceRow('Default source', 'Where the online player starts.', 'onlineProvider', { cinesrc: 'CineSrc' })}
     ${preferenceRow('Subtitle language', 'Preferred language when a title has subtitles.', 'onlineLang', LANG_OPTIONS)}
     ${switchRow('Auto-play next episode', 'Roll straight into the next episode of a series.', 'onlineAutonext', true)}
     <h3 class="set-h3">Home</h3>
     ${preferenceRow('Because you watched rows', 'Recommendations based on what you watched.', 'homeBecause', { 0: 'Off', 1: 'One row', 2: 'Two rows', 3: 'Three rows' })}
+    ${switchRow('Open in Watch', 'Start Nebula on the watch screen instead of your library.', 'startInWatch', true)}
     ${switchRow('Continue watching online', 'Show titles you started in the online player.', 'homeOnlineRail', true)}
+    <h3 class="set-h3">AI</h3>
+    <div class="set-row"><div class="set-copy"><strong>Claude API key</strong>
+      <span>Optional. Smarter recommendations and mood search with Claude. Without a key, Nebula matches plots and moods on this computer.</span></div>
+      <form class="ai-key" data-ai-key><input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="${p.anthropicKey ? 'Key saved' : 'sk-ant-…'}" aria-label="Claude API key" />
+      <button class="btn ghost" type="submit">${p.anthropicKey ? 'Replace' : 'Save'}</button>${p.anthropicKey ? '<button class="btn ghost" type="button" data-act="ai-key-clear">Remove</button>' : ''}</form></div>
   </section>`;
 }
 
@@ -278,13 +267,6 @@ handleAction = function handleActionWithOffline(el) {
       if (x?.status === 'done' && x.file && item) return openPlayer(item, x.file);
       return handleActionBeforeOffline(el);
     }
-    case 'dl-preload-all':
-    case 'dl-preload-watchlist': {
-      const saved = new Set(state.watchlist || []);
-      const picks = freeItems().filter((f) => !dlFor(f.id) && (d.act === 'dl-preload-all' || saved.has(f.id)));
-      picks.forEach((f) => api.downloads.add({ id: f.id, title: f.title, url: f.streamUrl, poster: f.poster }));
-      return toast(`Pre-loading ${picks.length} film${picks.length === 1 ? '' : 's'}`);
-    }
     case 'dl-open-folder':
       return api.downloads.openFolder();
     case 'dl-pick-folder':
@@ -296,6 +278,11 @@ handleAction = function handleActionWithOffline(el) {
         render();
         toast('New downloads will be saved there');
       });
+    case 'ai-key-clear':
+      state.prefs = { ...state.prefs, anthropicKey: '' };
+      persist();
+      render();
+      return toast('Claude key removed');
     case 'pref-switch': {
       const key = d.key;
       const current = state.prefs[key] ?? d.fallback === '1';
@@ -330,4 +317,35 @@ api.downloads.list().then(({ items, folder }) => {
   offline.items = items;
   offline.folder = folder;
   if (ui.view === 'downloads') render();
+});
+
+/* ------------------------------------------- franchise row on detail pages */
+const detailObserver = new MutationObserver(() => {
+  const slot = document.querySelector('#detail .detail-franchise[data-franchise]:empty');
+  const id = slot?.dataset.franchise;
+  if (!slot || !id || slot.dataset.loading) return;
+  slot.dataset.loading = '1';
+  api.online(`/ai/franchise/movie/${encodeURIComponent(id)}`).then((r) => {
+    const parts = r.status === 200 ? r.body.results || [] : [];
+    if (parts.length < 2 || !slot.isConnected) return;
+    slot.innerHTML = `<h3>${esc(r.body.key ? `The ${r.body.key} collection` : 'In this series')}</h3><div class="online-cards">${parts.map((x, i) => {
+      const poster = String(x.poster || '').replace('/t/p/original/', '/t/p/w342/');
+      const current = String(x.tmdb_id) === String(id);
+      return `<button class="online-card ${current ? 'current' : ''}" data-act="online-player" data-id="${esc(x.imdb_id || x.tmdb_id)}" data-type="movie" style="--i:${i}">
+        <span class="oc-art">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy">` : ''}<span class="oc-play">${icon('play', 14)}</span></span>
+        <strong>${esc(x.title)}</strong><small>${esc(x.year || '')}${current ? ' · This film' : ''}</small></button>`;
+    }).join('')}</div>`;
+  }).catch(() => {});
+});
+detailObserver.observe(document.getElementById('detail'), { childList: true, subtree: true });
+
+document.addEventListener('submit', (event) => {
+  if (!event.target.matches?.('[data-ai-key]')) return;
+  event.preventDefault();
+  const key = document.getElementById('ai-key').value.trim();
+  if (!/^sk-ant-[\w-]{20,}$/.test(key)) return toast('That does not look like an Anthropic API key', 'bad');
+  state.prefs = { ...state.prefs, anthropicKey: key };
+  persist();
+  render();
+  toast('Claude is on for recommendations and search');
 });

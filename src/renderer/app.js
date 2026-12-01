@@ -2056,13 +2056,10 @@ function detailHtml(rawItem) {
             : localTarget
               ? `<button class="btn primary" data-act="play-path" data-path="${esc(localTarget.path)}" data-id="${esc(item.id)}">
                    ${icon('play', 14)} ${progress ? 'Resume' : 'Play file'}</button>`
-              : provider && watchLink
-                ? `<button class="btn primary" data-act="open-url" data-url="${esc(watchLink)}">
-                     ${icon('play', 14)} Watch on ${esc(provider.name)}</button>`
+              : item.tmdbId
+                ? ''
                 : `<button class="btn primary" data-act="pick-play" data-id="${esc(item.id)}">
                      ${icon('play', 14)} Play a file…</button>`}
-          ${!isFree && !localTarget && provider ? `<button class="btn ghost" data-act="pick-play" data-id="${esc(item.id)}">
-            ${icon('folder', 14)} Play a file…</button>` : ''}
           <button class="btn ghost" data-act="save" data-id="${esc(item.id)}">
             ${icon(saved ? 'check' : 'plus', 14)} ${saved ? 'Saved' : 'Watchlist'}
           </button>
@@ -2082,7 +2079,7 @@ function detailHtml(rawItem) {
           </div>
         </div>` : ''}
 
-        ${providersHtml(item)}
+        <div class="detail-franchise" data-franchise="${item.media === 'movie' && item.tmdbId ? esc(item.tmdbId) : ''}"></div>
 
         ${progress ? `
           <div class="detail-section">

@@ -19,7 +19,7 @@ const STATIC = {
   '/core.js': [ONLINE_DIR, 'core.js', 'text/javascript; charset=utf-8'],
   '/logo.svg': [ASSET_DIR, 'logo.svg', 'image/svg+xml']
 };
-const API = /^\/(play|availability|latest|ids|catalog|search|config)(\/|$)/;
+const API = /^\/(play|availability|latest|ids|catalog|search|config|ai)(\/|$)/;
 
 // The player frames https embeds (VidSrc mirrors, custom domains, 2Embed) and
 // pre-checks custom subtitle URLs from the browser, so frame/connect allow https:.

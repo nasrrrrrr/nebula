@@ -1,0 +1,214 @@
+/* ================================================================ revamp
+ * "Projection room" for the Nebula shell, loaded after polish.css and before
+ * motion.css. Films supply the colour; the chrome is dark, quiet and exact.
+ *
+ *  - one frosted top strip that floats over the Watch hero
+ *  - Segoe UI Variable Display for titles, Text for everything else
+ *  - corner radii by role: posters 10, panels 16, controls fully rounded
+ *  - labels in sentence case
+ *  - --amb, the ambient colour of the film on screen, tints glows and shadows
+ */
+
+@property --amb { syntax: '<color>'; inherits: true; initial-value: rgb(40, 40, 48); }
+
+:root {
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --r-poster: 10px;
+  --r-panel: 16px;
+  --r-pill: 999px;
+}
+
+body { --amb: rgb(40, 40, 48); transition: --amb 1.6s var(--m-out, ease); font-family: var(--font-text); }
+
+/* A soft glow of the current film behind every page. */
+body.shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(90% 55% at 75% -8%, color-mix(in srgb, var(--amb) 22%, transparent), transparent 70%);
+}
+body[data-theme="light"].shell::before { opacity: 0.45; }
+body.shell .main { background: transparent; }
+
+/* --------------------------------------------------------------- sidebar
+ * Sections live in a slim rail on the left (drag the window by it). The top
+ * strip only holds the window buttons; on Watch it shrinks to just them so the
+ * film's own Home / Movies / Series bar sits at the top centre. */
+:root { --rail: 84px; }
+body.shell .app { margin: 0 0 0 var(--rail); height: 100vh; }
+body.shell .page { padding-top: 58px; }
+body.shell .online, body.shell .detail, body.shell .player, body.shell .trailer { top: 0; left: var(--rail); }
+
+.shell-side {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 96;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 0 18px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(28px) saturate(1.5);
+  border-right: 1px solid var(--line);
+  -webkit-app-region: drag;
+}
+.shell-side button { -webkit-app-region: no-drag; }
+.shell-side .shell-mark { margin: 0 0 18px; padding: 6px; border-radius: 12px; }
+.shell-side .shell-mark img { width: 30px; height: 30px; border-radius: 8px; transition: transform 0.6s var(--m-spring, ease); }
+.shell-side .shell-mark:hover img { transform: rotate(-12deg) scale(1.08); }
+.shell-side .shell-nav { position: relative; flex-direction: column; gap: 4px; padding: 0; background: none; border: 0; }
+.shell-side .shell-nav button {
+  width: 68px;
+  height: 60px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+.shell-side .shell-nav button span { display: block; }
+.shell-side .shell-nav button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.shell-side .shell-nav button.active { color: var(--text); }
+.shell-side .shell-nav button svg { width: 19px; height: 19px; opacity: 0.85; transition: transform 0.45s var(--m-spring, ease); }
+.shell-side .shell-nav button:hover svg { transform: translateY(-1px) scale(1.06); }
+.shell-side .shell-nav button.active svg { opacity: 1; }
+.shell-side .m-pill {
+  top: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  margin: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  transition: transform 520ms var(--m-spring), height 520ms var(--m-spring), opacity 200ms var(--m-out);
+}
+.shell-side .shell-space { flex: 1; }
+.shell-side .shell-icon { width: 42px; height: 42px; color: var(--muted); }
+.shell-side .shell-icon:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.shell-side .shell-avatar .avatar { width: 32px; height: 32px; font-size: 15px; }
+
+.shell-bar {
+  left: auto;
+  height: 40px;
+  padding: 0;
+  justify-content: flex-end;
+  background: transparent;
+  border-bottom: 0;
+}
+body[data-theme="light"] .shell-bar { background: transparent; }
+.shell-bar .shell-win { height: 100%; margin: 0; }
+.shell-bar .shell-win button { width: 46px; height: 40px; }
+/* On Watch only the window buttons overlay the film, so its bar stays clickable. */
+body.shell .shell-win { border-bottom-left-radius: 14px; overflow: hidden; }
+body.on-watch .shell-win { background: rgba(0, 0, 0, 0.3); backdrop-filter: blur(20px); border-bottom-left-radius: 14px; overflow: hidden; }
+body.on-watch .shell-win button { color: rgba(255, 255, 255, 0.9); }
+body.on-watch .shell-win button:hover { background: rgba(255, 255, 255, 0.12); }
+body.on-watch .shell-win button.close:hover { background: #e5383b; }
+body.on-watch .shell-side { background: rgba(0, 0, 0, 0.55); border-right-color: rgba(255, 255, 255, 0.05); }
+
+/* ------------------------------------------------------------------ type */
+.page-title, .hero-title, .detail-title, .page-heading, .section-title, .profiles-title, h1, h2 {
+  font-family: var(--font-display);
+}
+.page-title { font-size: clamp(30px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
+.page-sub { font-size: 13.5px; margin-top: 8px; }
+.hero-title { letter-spacing: -0.04em; text-wrap: balance; }
+.section-title { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
+.section-sub { font-size: 12.5px; }
+
+/* Labels in sentence case. */
+.nav-label, .hero-eyebrow, .detail-label, .tr-kicker, .wiz-step, .set-section > h2, .pl-menu p,
+.kids-tag, .pmenu-head, .profile-current, .home-kicker, .set-h3, .detail-franchise h3,
+.dl-done, .dl-slot, .because-label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.hero-eyebrow, .home-kicker { font-size: 13px; font-weight: 600; }
+.set-section > h2 { font-family: var(--font-display); font-size: 17px; font-weight: 650; letter-spacing: -0.015em; color: var(--text); margin-bottom: 6px; }
+.set-h3 { font-size: 13px; font-weight: 650; }
+.detail-label { font-size: 13px; font-weight: 650; }
+
+/* --------------------------------------------------------------- buttons */
+.btn { height: 38px; padding: 0 18px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600; }
+.btn.primary { box-shadow: 0 10px 28px -16px color-mix(in srgb, var(--amb) 70%, #000); }
+.btn.ghost { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: color-mix(in srgb, var(--text) 9%, transparent); }
+.btn.ghost:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
+.icon-btn { border-radius: var(--r-pill); }
+
+/* ---------------------------------------------------------------- inputs */
+input[type="text"], input[type="search"], input[type="password"], input[type="number"], select, textarea {
+  border-radius: 12px;
+  transition: border-color 0.2s var(--m-out, ease), box-shadow 0.3s var(--m-out, ease), background-color 0.2s;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:focus-visible { outline-offset: 3px; }
+
+/* ----------------------------------------------------------------- tiles */
+.tile .poster { border-radius: var(--r-poster); }
+.tile:hover .poster { box-shadow: 0 26px 50px -24px color-mix(in srgb, var(--amb) 80%, #000), 0 0 0 1px rgba(255, 255, 255, 0.1); }
+
+/* ---------------------------------------------------------------- panels */
+.hero, .home-hero, .featured { border-radius: 20px; }
+.set-section {
+  padding: 22px 24px 8px;
+  margin-bottom: 18px;
+  border-radius: var(--r-panel);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--line);
+}
+.set-row { padding: 16px 0; }
+.set-copy strong { font-size: 13.5px; font-weight: 600; }
+.set-copy span { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+.workspace-dialog, .polish-dialog {
+  border-radius: 20px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 50px 120px -40px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); }
+
+.pmenu { border-radius: var(--r-panel); backdrop-filter: blur(30px) saturate(1.4); background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.pmenu-item { border-radius: 10px; }
+
+.toast {
+  border-radius: var(--r-pill);
+  padding: 10px 18px;
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+}
+
+/* Empty states read as an invitation, not a dashed box. */
+.page .empty, .empty-state, .provider-empty, .services-empty {
+  border-style: solid;
+  border-color: var(--line);
+  border-radius: var(--r-panel);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+/* ------------------------------------------------------------ scrollbar */
+* { scrollbar-color: color-mix(in srgb, var(--text) 16%, transparent) transparent; scrollbar-width: thin; }
+
+/* Controls in the top-right of overlays stay clear of the window buttons. */
+body.shell .pl-top-actions { margin-right: 140px; }
+body.shell .tr-head { padding-right: 150px; }

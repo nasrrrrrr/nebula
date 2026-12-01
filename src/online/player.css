@@ -581,3 +581,26 @@ body[data-view="overview"] .bar { background: linear-gradient(rgba(0, 0, 0, 0.7)
 
 /* Inside the Nebula app the shell strip already shows the logo. */
 body.embedded .brand { visibility: hidden; pointer-events: none; }
+
+/* ---------------------------------------------------------------- motion
+ * Smoother entrances: views blur in, images fade in once loaded, rows reveal
+ * as you scroll, and buttons answer presses with a soft spring. */
+.view { animation: mView 0.6s var(--ease) both; }
+@keyframes mView { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+img.m-wait { opacity: 0 !important; }
+img.m-shown { animation: mImg 0.55s var(--ease) both; }
+@keyframes mImg { from { opacity: 0; filter: blur(10px); } }
+@supports (animation-timeline: view()) {
+  .rail-block:nth-child(n + 3) { animation: mReveal linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  @keyframes mReveal { from { opacity: 0; transform: translateY(40px) scale(0.985); } to { opacity: 1; transform: none; } }
+}
+.icon-round, .tabs button, .chips button, .mode-chips button, .rail-arrow, .hero-dots button {
+  transition: transform 0.42s var(--spring), background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.25s;
+}
+.icon-round:active, .tabs button:active, .chips button:active, .mode-chips button:active, .hero-dots button:active { transform: scale(0.93); transition-duration: 0.09s; }
+.card:active .art { transform: translateY(-2px) scale(0.98); transition-duration: 0.12s; }
+.hero-art, .ov-art { transition: opacity 0.9s var(--ease), transform 1.2s var(--ease); }
+.drawer.panel { transition: transform 0.55s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.55s; }
+@media (prefers-reduced-motion: reduce) {
+  img.m-wait { opacity: 1 !important; }
+}

@@ -14,7 +14,7 @@ const providers = require('../src/providers');
 const { vidsrc, twoEmbed } = providers;
 const { handle } = require('../src/server/routes');
 const core = require('../src/online/core');
-const { compareVersions, parseLatestYml } = require('../src/update-utils');
+const { compareVersions, parseLatestYml, pickAsset } = require('../src/update-utils');
 
 const get = async (path) => {
   const result = await handle(new URL(path, 'http://127.0.0.1'));
@@ -245,6 +245,18 @@ test('update helpers: version compare and latest.yml', () => {
   const yml = parseLatestYml("version: 2.3.0\nfiles:\n  - url: Nebula-Setup-2.3.0.exe\npath: Nebula-Setup-2.3.0.exe\nreleaseDate: '2026-12-01T00:00:00.000Z'\n");
   assert.equal(yml.version, '2.3.0');
   assert.equal(yml.path, 'Nebula-Setup-2.3.0.exe');
+});
+
+test('update helpers: pick the right download per platform', () => {
+  const asset = (name) => ({ name, browser_download_url: `https://github.com/o/r/releases/download/v3/${name}` });
+  const assets = ['latest.yml', 'Nebula-Setup-3.0.0.exe', 'Nebula.exe', 'Nebula-3.0.0-mac-x64.dmg', 'Nebula-3.0.0-mac-arm64.dmg',
+    'Nebula-3.0.0-linux-x86_64.AppImage', 'Nebula-3.0.0-linux-amd64.deb'].map(asset);
+  assert.equal(pickAsset(assets, 'portable').name, 'Nebula.exe');
+  assert.equal(pickAsset(assets, 'dmg', 'arm64').name, 'Nebula-3.0.0-mac-arm64.dmg');
+  assert.equal(pickAsset(assets, 'dmg', 'x64').name, 'Nebula-3.0.0-mac-x64.dmg');
+  assert.equal(pickAsset(assets, 'appimage', 'x64').name, 'Nebula-3.0.0-linux-x86_64.AppImage');
+  assert.equal(pickAsset(assets, 'deb', 'x64').name, 'Nebula-3.0.0-linux-amd64.deb');
+  assert.equal(pickAsset([asset('Nebula-Setup-3.0.0.exe')], 'portable'), null);
 });
 
 /* ------------------------------------------------------- CineSrc, AI, upcoming */

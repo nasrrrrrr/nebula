@@ -15,6 +15,7 @@ const ASSET_DIR = path.join(__dirname, '..', '..', 'assets');
 const STATIC = {
   '/player.html': [ONLINE_DIR, 'player.html', 'text/html; charset=utf-8'],
   '/player.css': [ONLINE_DIR, 'player.css', 'text/css; charset=utf-8'],
+  '/revamp.css': [ONLINE_DIR, 'revamp.css', 'text/css; charset=utf-8'],
   '/player.js': [ONLINE_DIR, 'player.js', 'text/javascript; charset=utf-8'],
   '/core.js': [ONLINE_DIR, 'core.js', 'text/javascript; charset=utf-8'],
   '/logo.svg': [ASSET_DIR, 'logo.svg', 'image/svg+xml']

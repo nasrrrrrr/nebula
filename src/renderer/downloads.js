@@ -316,7 +316,7 @@ api.downloads.onChange((list) => {
 api.downloads.list().then(({ items, folder }) => {
   offline.items = items;
   offline.folder = folder;
-  if (ui.view === 'downloads') render();
+  if (state && ui.view === 'downloads') render();
 });
 
 /* ------------------------------------------- franchise row on detail pages */

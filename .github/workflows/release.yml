@@ -1,0 +1,82 @@
+# Push a tag like v2.5.0 and this builds Nebula for Windows, macOS and Linux
+# and publishes a GitHub release. Every copy of Nebula checks that release
+# when it starts and updates itself.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: macos-latest
+            platform: mac
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Build
+        run: node scripts/build.js ${{ matrix.platform }}
+        env:
+          NEBULA_UPDATE_GITHUB: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nebula-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            dist/*/*.exe
+            dist/*/*.dmg
+            dist/*/*.AppImage
+            dist/*/*.deb
+            dist/*/*.blockmap
+            dist/*/latest*.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          notes=$(node -p "(require('./src/releases.js')['$version'] || []).map(n => '- ' + n).join('\n')")
+          find out -type f | sort
+          files=$(find out -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' -o -name 'latest*.yml' \))
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" $files --clobber
+          else
+            gh release create "$tag" $files --title "Nebula $version" --notes "$notes" --latest
+          fi

@@ -250,10 +250,12 @@ async function persistNow({ required = false } = {}) {
 /* =============================================================== profiles */
 
 function profileById(id) {
-  return (state.profiles || []).find((profile) => profile.id === id) || null;
+  return (state?.profiles || []).find((profile) => profile.id === id) || null;
 }
 
 function activeProfile() {
+  // Polish and account scripts can ask before boot() has loaded state.
+  if (!state) return null;
   return profileById(state.activeProfileId) || state.profiles?.[0] || null;
 }
 
@@ -2197,7 +2199,11 @@ function closeDetail() {
   ui.detail = null;
   const el = $('#detail');
   el.hidden = true;
-  el.innerHTML = '';
+  // Keep the page while it fades out (motion.css), then empty it.
+  clearTimeout(closeDetail.timer);
+  closeDetail.timer = setTimeout(() => {
+    if (el.hidden) el.innerHTML = '';
+  }, 450);
 }
 
 /* =============================================================== trailers */

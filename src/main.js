@@ -11,7 +11,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { Readable } = require('node:stream');
-const { registerUpdates } = require('./updates');
+const { registerUpdates, applyPendingUpdate } = require('./updates');
 const { registerDownloads } = require('./downloads');
 
 const MEDIA_SCHEME = 'nebula-media';
@@ -251,7 +251,7 @@ function createWindow() {
 
   if (IS_DEV || IS_SMOKE) {
     mainWindow.webContents.on('console-message', (details) => {
-      console.log(`[renderer:${details.level}] ${details.message}`);
+      console.log(`[renderer:${details.level}] ${details.message}${details.level === "error" ? ` (${details.sourceId}:${details.lineNumber})` : ""}`);
     });
     mainWindow.webContents.on('render-process-gone', (_event, details) => {
       console.log('[renderer-gone]', JSON.stringify(details));
@@ -938,7 +938,9 @@ ipcMain.on('win:close', () => mainWindow?.close());
 
 /* ------------------------------------------------------------------- run */
 
-const gotLock = app.requestSingleInstanceLock();
+// A portable update downloaded last time is swapped in before anything opens.
+const restartingIntoUpdate = applyPendingUpdate();
+const gotLock = !restartingIntoUpdate && app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {

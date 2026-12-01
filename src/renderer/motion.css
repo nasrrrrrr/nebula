@@ -1,0 +1,185 @@
+/* Nebula motion layer, loaded last.
+ *
+ * Everything here is CSS-only, so no code waits on an animation:
+ *  - dialogs, menus and the title page animate in AND out
+ *  - pages and sections ease in; rows reveal as you scroll to them
+ *  - images fade in when they finish loading (motion.js marks them)
+ *  - buttons and cards respond to hover and press with a soft spring
+ * Reduce motion (Settings) and the OS setting turn all of it off.
+ *
+ * Only transform, opacity and filter are animated, so the GPU does the work
+ * and nothing re-lays-out mid-animation.
+ */
+
+:root {
+  --m-out: cubic-bezier(0.16, 1, 0.3, 1);      /* expo out: fast start, long glide */
+  --m-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --m-spring: cubic-bezier(0.34, 1.45, 0.64, 1); /* small overshoot */
+  --m-fast: 180ms;
+  --m-med: 320ms;
+  --m-slow: 560ms;
+}
+
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+/* ---------------------------------------------------------------- splash */
+
+.splash { transition: opacity 700ms var(--m-out), visibility 700ms, filter 700ms var(--m-out); }
+.splash.gone { filter: blur(8px); }
+.splash.gone img { transform: scale(1.18); transition: transform 700ms var(--m-out); }
+.splash.gone .splash-word, .splash.gone .splash-bar { opacity: 0; transform: translateY(6px); transition: opacity 300ms var(--m-out), transform 400ms var(--m-out); }
+
+/* ----------------------------------------------------------------- pages */
+
+.page { animation: mPageIn var(--m-slow) var(--m-out) both; }
+@keyframes mPageIn {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* Sections after the first glide in one after another. */
+.page > .section,
+.page > .set-section { animation: mRise var(--m-slow) var(--m-out) both; }
+.page > :nth-child(2) { animation-delay: 40ms; }
+.page > :nth-child(3) { animation-delay: 80ms; }
+.page > :nth-child(4) { animation-delay: 120ms; }
+.page > :nth-child(5) { animation-delay: 160ms; }
+.page > :nth-child(n + 6) { animation-delay: 200ms; }
+@keyframes mRise { from { opacity: 0; transform: translateY(18px); } }
+
+/* Rows further down reveal as they scroll into view. */
+@supports (animation-timeline: view()) {
+  .page > .section:nth-child(n + 4) {
+    animation: mReveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+  @keyframes mReveal {
+    from { opacity: 0; transform: translateY(36px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* ---------------------------------------------------------------- images */
+
+img.m-wait { opacity: 0; }
+img.m-shown { animation: mImgIn 520ms var(--m-out) both; }
+@keyframes mImgIn { from { opacity: 0; filter: blur(10px); transform: scale(1.03); } }
+
+/* --------------------------------------------------------------- buttons */
+
+.btn, .icon-btn, .shell-icon, .shell-nav button, .shell-mark, .shell-win button,
+.win-btn, .pmenu-item, .chip, .nav-item, .online-card {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: var(--m-fast), var(--m-fast), var(--m-fast), 260ms, var(--m-fast), 420ms;
+  transition-timing-function: var(--m-out), var(--m-out), var(--m-out), var(--m-out), var(--m-out), var(--m-spring);
+}
+.btn:active, .icon-btn:active, .shell-icon:active, .shell-nav button:active, .shell-mark:active,
+.shell-win button:active, .win-btn:active, .pmenu-item:active, .chip:active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
+}
+.btn.primary:hover { box-shadow: 0 10px 30px -12px var(--accent); }
+
+/* Poster cards lift a little more smoothly; tilt from polish.js stays. */
+.tile .poster { transition: transform 520ms var(--m-out), box-shadow 520ms var(--m-out), filter 400ms var(--m-out); }
+.tile:hover .poster { filter: brightness(1.06); }
+.online-card:hover { transform: translateY(-4px); }
+.online-card:active { transform: translateY(-1px) scale(0.98); transition-duration: 90ms; }
+
+/* --------------------------------------------------------------- dialogs */
+
+/* Dialogs animate in and, thanks to allow-discrete, out as well. */
+dialog {
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition:
+    opacity 240ms var(--m-out),
+    transform 380ms var(--m-spring),
+    overlay 380ms allow-discrete,
+    display 380ms allow-discrete;
+}
+dialog[open] { opacity: 1; transform: none; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: translateY(14px) scale(0.96); }
+}
+dialog:not([open]) { transition-timing-function: var(--m-out); transition-duration: 200ms, 260ms, 260ms, 260ms; }
+
+.workspace-dialog[open] { animation: none; }
+.workspace-dialog::backdrop { animation: none; }
+dialog::backdrop {
+  opacity: 0;
+  transition: opacity 300ms var(--m-out), overlay 300ms allow-discrete, display 300ms allow-discrete;
+}
+dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog[open]::backdrop { opacity: 0; }
+}
+
+/* ------------------------------------------------------ menus and panels */
+
+.pmenu { animation: mPop 300ms var(--m-spring) both; transform-origin: top right; }
+@keyframes mPop { from { opacity: 0; transform: translateY(-6px) scale(0.94); } }
+.pmenu-item { animation: mRise 360ms var(--m-out) both; }
+.pmenu-item:nth-child(2) { animation-delay: 25ms; }
+.pmenu-item:nth-child(3) { animation-delay: 50ms; }
+.pmenu-item:nth-child(n + 4) { animation-delay: 75ms; }
+
+/* Title pages slide up in and fade away when closed. */
+.detail {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  transition: opacity 300ms var(--m-out), transform 420ms var(--m-out), display 420ms allow-discrete;
+}
+.detail[hidden] { opacity: 0; transform: translateY(16px) scale(0.995); }
+@starting-style {
+  .detail:not([hidden]) { opacity: 0; transform: translateY(24px) scale(0.99); }
+}
+.detail-hero { animation: mHero 900ms var(--m-out) both; }
+@keyframes mHero { from { opacity: 0; transform: scale(1.04); } }
+
+/* The watch screen fades in smoothly over Nebula. */
+.online { transition: opacity 380ms var(--m-out), transform 480ms var(--m-out); transform: scale(0.99); }
+.online.open { transform: none; }
+
+/* Toasts spring in. */
+.toast { animation: mToast 420ms var(--m-spring) both; transition: opacity 220ms var(--m-out), transform 220ms var(--m-out); }
+@keyframes mToast { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+
+/* --------------------------------------------------------- reduce motion */
+
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after,
+body.reduce-motion ::backdrop {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+}
+body.reduce-motion img.m-wait { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+  img.m-wait { opacity: 1; }
+}
+
+/* ------------------------------------------------------ top bar pill */
+
+.shell-nav.m-has-pill { position: relative; }
+.shell-nav.m-has-pill button.active { background: transparent; }
+.shell-nav.m-has-pill button { position: relative; z-index: 1; }
+.m-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 28px;
+  margin-top: -14px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 460ms var(--m-spring), width 460ms var(--m-spring), opacity 200ms var(--m-out);
+}

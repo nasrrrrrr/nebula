@@ -230,13 +230,12 @@ function updateSettingsHtml() {
   const message = {
     idle: 'Ready to check for updates.', unsupported: {
       development: 'This development build has no update feed.',
-      portable: 'Automatic updates are available in the Windows installer edition.',
-      feed: 'This installer was built without an update feed.'
+      feed: 'This build was made without an update feed.'
     }[updateStatus.reason],
     checking: 'Checking for updates…', current: 'You’re up to date.',
     downloading: `Downloading Nebula ${updateStatus.version} · ${updateStatus.percent}%`,
     ready: `Nebula ${updateStatus.version} is ready. It installs when you restart or quit.`, installing: 'Restarting to install…',
-    available: `Nebula ${updateStatus.version} is available. Download the new portable build.`,
+    available: `Nebula ${updateStatus.version} is available. Download it to update.`,
     error: `The update could not be completed${updateStatus.message ? ` (${updateStatus.message})` : ''}. Try checking again.`
   }[phase];
   const disabled = ['unsupported', 'checking', 'downloading', 'installing'].includes(phase);

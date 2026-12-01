@@ -1,37 +1,40 @@
 'use strict';
 
 /**
- * Windows build.
+ * Build Nebula.
  *
- *   npm run dist                 installer + portable
- *   npm run portable             portable only
+ *   npm run dist            this computer's platform
+ *   npm run dist:win        Windows: one portable Nebula.exe
+ *   npm run dist:mac        macOS: .dmg for Intel and Apple silicon (build on a Mac)
+ *   npm run dist:linux      Linux: .AppImage and .deb (build on Linux)
  *
- * Update feed (pick one; both installer and portable builds get it):
+ * GitHub Actions (.github/workflows/release.yml) builds all three when you
+ * push a version tag, and publishes them as a GitHub release.
+ *
+ * Update feed: the GitHub repo in package.json "repository" is used by
+ * default. Override with one of:
  *   NEBULA_UPDATE_GITHUB=owner/repo     GitHub Releases
  *   NEBULA_UPDATE_URL=https://host/dir  any static HTTPS directory
- *
- * Optional:
- *   NEBULA_UPDATE_PUBLISHER="Name"  require updates signed by this publisher
- *                                    (needs Windows signing credentials)
- *   NEBULA_PUBLISH=1 + GH_TOKEN      upload the release to GitHub as a draft
+ *   NEBULA_UPDATE_GITHUB=none           no updates
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { build, Platform } = require('electron-builder');
-const { version } = require('../package.json');
+const pkg = require('../package.json');
 const releases = require('../src/releases');
 
+const { version } = pkg;
 const FEED_FILE = path.join(__dirname, '..', 'src', 'update-feed.json');
 
+function repoFromPackage() {
+  const url = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url || '';
+  return /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(url)?.[1] || '';
+}
+
 function feedConfig() {
-  const github = process.env.NEBULA_UPDATE_GITHUB?.trim();
+  const github = (process.env.NEBULA_UPDATE_GITHUB ?? repoFromPackage()).trim();
   const generic = process.env.NEBULA_UPDATE_URL?.trim();
-  if (github) {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(github)) throw new Error('NEBULA_UPDATE_GITHUB must look like owner/repo');
-    const [owner, repo] = github.split('/');
-    return { publish: { provider: 'github', owner, repo, releaseType: 'release' }, feed: { provider: 'github', repo: github } };
-  }
   if (generic) {
     const url = new URL(generic);
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
@@ -39,12 +42,28 @@ function feedConfig() {
     }
     return { publish: { provider: 'generic', url: url.href }, feed: { provider: 'generic', url: url.href } };
   }
+  if (github && github !== 'none') {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(github)) throw new Error('NEBULA_UPDATE_GITHUB must look like owner/repo');
+    const [owner, repo] = github.split('/');
+    return { publish: { provider: 'github', owner, repo, releaseType: 'release' }, feed: { provider: 'github', repo: github } };
+  }
   return null;
 }
 
+const PLATFORMS = {
+  win: () => Platform.WINDOWS.createTarget(['portable']),
+  mac: () => Platform.MAC.createTarget(['dmg']),
+  linux: () => Platform.LINUX.createTarget(['AppImage', 'deb'])
+};
+
+function pickPlatform(arg) {
+  if (PLATFORMS[arg]) return arg;
+  if (arg) throw new Error(`Unknown platform "${arg}". Use win, mac or linux.`);
+  return { win32: 'win', darwin: 'mac', linux: 'linux' }[process.platform] || 'linux';
+}
+
 async function main() {
-  const portableOnly = process.argv[2] === 'portable';
-  const publisher = process.env.NEBULA_UPDATE_PUBLISHER?.trim();
+  const platform = pickPlatform(process.argv[2]);
   const feed = feedConfig();
   const config = { directories: { output: `dist/${version}` } };
   if (releases[version]?.length) config.releaseInfo = { releaseNotes: releases[version].join('\n') };
@@ -52,12 +71,7 @@ async function main() {
   if (feed) {
     config.publish = feed.publish;
     fs.writeFileSync(FEED_FILE, JSON.stringify(feed.feed, null, 2));
-    if (publisher) {
-      config.forceCodeSigning = true;
-      config.win = { signtoolOptions: { publisherName: [publisher] } };
-    } else {
-      console.warn('! No NEBULA_UPDATE_PUBLISHER: updates are verified by HTTPS and sha512 only, not by a code signature.');
-    }
+    console.log(`Update feed: ${feed.feed.repo ? `github.com/${feed.feed.repo}` : feed.feed.url}`);
   } else {
     config.publish = null;
     fs.rmSync(FEED_FILE, { force: true });
@@ -65,22 +79,12 @@ async function main() {
   }
 
   try {
-    await build({
-      targets: Platform.WINDOWS.createTarget(portableOnly ? ['portable'] : ['nsis', 'portable']),
-      publish: process.env.NEBULA_PUBLISH === '1' ? 'always' : 'never',
-      config
-    });
+    await build({ targets: PLATFORMS[platform](), publish: 'never', config });
   } finally {
     fs.rmSync(FEED_FILE, { force: true });
   }
 
-  const out = path.join('dist', version);
-  console.log(`\nBuilt Nebula ${version} in ${out}`);
-  if (feed?.feed.provider === 'generic') {
-    console.log(`Upload to ${feed.feed.url}: Nebula-Setup-${version}.exe, its .blockmap, Nebula-Portable-${version}.exe and latest.yml`);
-  } else if (feed && process.env.NEBULA_PUBLISH !== '1') {
-    console.log('Create a GitHub release tagged v' + version + ' and attach the Setup .exe, .blockmap, Portable .exe and latest.yml');
-  }
+  console.log(`\nBuilt Nebula ${version} for ${platform} in ${path.join('dist', version)}`);
 }
 
 main().catch((error) => {

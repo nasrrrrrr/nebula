@@ -207,29 +207,36 @@ const SHELL_ITEMS = [
 
 function mountShell() {
   document.body.classList.add('shell');
+  // Sections live in a slim sidebar; the top strip only holds the window buttons.
+  const side = document.createElement('aside');
+  side.className = 'shell-side';
+  side.id = 'shell-side';
+  side.innerHTML = `
+    <button class="shell-mark" data-act="shell-go" data-view="watch" aria-label="Nebula" title="Nebula"><img src="../../assets/icon.png" alt="" /></button>
+    <nav class="shell-nav" aria-label="Sections">${SHELL_ITEMS.map(([view, ic, label]) =>
+      `<button data-act="shell-go" data-view="${view}" title="${label}">${icon(ic, 19)}<span>${label}</span></button>`).join('')}</nav>
+    <span class="shell-space"></span>
+    <button class="shell-icon" data-act="commands" title="Commands (Ctrl+Shift+K)" aria-label="Commands">${icon('search', 18)}</button>
+    <button class="shell-icon shell-avatar" data-act="account" title="Account" aria-label="Account"></button>`;
   const bar = document.createElement('header');
   bar.className = 'shell-bar';
   bar.id = 'shell-bar';
   bar.innerHTML = `
-    <button class="shell-mark" data-act="shell-go" data-view="watch" aria-label="Nebula"><img src="../../assets/icon.png" alt="" /><span>nebula</span></button>
-    <nav class="shell-nav" aria-label="Sections">${SHELL_ITEMS.map(([view, ic, label]) =>
-      `<button data-act="shell-go" data-view="${view}">${icon(ic, 14)}<span>${label}</span></button>`).join('')}</nav>
-    <span class="shell-space"></span>
-    <button class="shell-icon" data-act="commands" title="Commands (Ctrl+Shift+K)" aria-label="Commands">${icon('search', 15)}</button>
-    <button class="shell-icon shell-avatar" data-act="account" title="Account" aria-label="Account"></button>
     <div class="shell-win">
       <button data-act="win-min" aria-label="Minimize">${icon('min', 13)}</button>
       <button data-act="win-max" aria-label="Maximize">${icon('max', 12)}</button>
       <button data-act="win-close" class="close" aria-label="Close">${icon('close', 13)}</button>
     </div>`;
   document.body.prepend(bar);
+  document.body.prepend(side);
   syncShell();
 }
 
 function syncShell() {
-  const bar = document.getElementById('shell-bar');
+  const bar = document.getElementById('shell-side');
   if (!bar) return;
   const watching = !document.getElementById('online')?.hidden;
+  document.body.classList.toggle('on-watch', watching);
   bar.querySelectorAll('.shell-nav [data-view]').forEach((b) => {
     b.classList.toggle('active', watching ? b.dataset.view === 'watch' : b.dataset.view === ui.view && !ui.query.trim());
   });
@@ -488,16 +495,19 @@ function smoothWheel(scroller, reduced) {
 /* ------------------------------------------------------------------ boot */
 
 function bootPolish() {
-  mountShell();
-  bindPointerFx();
-  bindPolishKeys();
+  // The splash must never outlive a startup error: whatever happens below,
+  // it fades out after 8 seconds.
+  setTimeout(hideSplash, 8000);
+  for (const step of [mountShell, bindPointerFx, bindPolishKeys]) {
+    try { step(); } catch (error) { console.error('Nebula polish step failed', error); }
+  }
   const view = document.getElementById('view');
   if (view) smoothWheel(view, () => !motionOk());
   const chip = document.getElementById('sleep-chip');
   chip?.addEventListener('click', openSleepTimer);
   const ready = () => setTimeout(() => {
     hideSplash();
-    syncNavInk();
+    try { syncNavInk(); syncShell(); } catch { /* cosmetic */ }
     // Nebula opens straight into the watch screen, like the website.
     if (state?.prefs?.startInWatch !== false && !ui.wizard?.open && document.getElementById('online').hidden) openOnline();
   }, 450);

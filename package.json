@@ -1,6 +1,6 @@
 {
   "name": "nebula",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "Nebula - a quiet desktop media library",
   "author": "Nebula",
@@ -12,9 +12,11 @@
     "test:live": "node --test test/live.js",
     "icon": "electron scripts/render-icon.js",
     "dist": "node scripts/build.js",
-    "portable": "node scripts/build.js portable",
     "test:ui": "electron test/player-ui.js",
-    "test:all": "npm test && npm run test:ui && npm run test:live"
+    "test:all": "npm test && npm run test:ui && npm run test:live",
+    "dist:win": "node scripts/build.js win",
+    "dist:mac": "node scripts/build.js mac",
+    "dist:linux": "node scripts/build.js linux"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -41,33 +43,91 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
         }
       ]
     },
     "portable": {
-      "artifactName": "Nebula-Portable-${version}.exe",
+      "artifactName": "Nebula.exe",
       "requestExecutionLevel": "user",
       "useZip": true
     },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Nebula",
-      "artifactName": "Nebula-Setup-${version}.exe"
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Nebula-${version}-mac-${arch}.${ext}",
+      "identity": "-"
+    },
+    "dmg": {
+      "title": "Nebula ${version}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 190
+        },
+        {
+          "x": 390,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      }
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "AudioVideo",
+      "synopsis": "A quiet desktop media library",
+      "maintainer": "Nebula <nebula@users.noreply.github.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Nebula-${version}-linux-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
     }
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
     "electron-updater": "6.8.11",
     "zod": "^4.6.7"
+  },
+  "homepage": "https://github.com/OWNER/REPO",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/REPO.git"
   }
 }

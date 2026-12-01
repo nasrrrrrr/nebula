@@ -1,0 +1,110 @@
+/* ================================================================ revamp
+ * "Projection room": the film supplies the colour, the chrome stays dark and
+ * quiet. --amb is sampled from the backdrop on screen (player.js) and glows
+ * into the room like light from a screen. Loaded after player.css. */
+
+@property --amb { syntax: '<color>'; inherits: true; initial-value: rgb(40, 40, 48); }
+body { --amb: rgb(40, 40, 48); transition: --amb 1.6s var(--ease); background: var(--bg); }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 70% at 70% -10%, color-mix(in srgb, var(--amb) 34%, transparent), transparent 65%),
+    radial-gradient(80% 60% at 0% 100%, color-mix(in srgb, var(--amb) 14%, transparent), transparent 70%);
+}
+main { background: transparent; }
+#browse .hero::after {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.5) 38%, transparent 68%),
+    linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 40%, transparent) 26%, transparent 52%);
+}
+
+/* ------------------------------------------------------------------ type */
+h1, h2, .hero h1, .ov-copy h1, .rail-head h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif; }
+#browse .hero h1 { font-size: clamp(38px, 5.6vw, 76px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.95; margin: 10px 0 14px; text-wrap: balance; }
+.hero .meta { color: rgba(255, 255, 255, 0.72); font-size: 13.5px; word-spacing: 0.1em; }
+.hero .plot { color: rgba(255, 255, 255, 0.78); font-size: 15px; line-height: 1.6; max-width: 52ch; }
+.rail-head h2 { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
+
+/* Labels in sentence case: quieter and easier to read than tracked capitals. */
+.eyebrow, .ov-info h4, .pop-title, .pill { text-transform: none; letter-spacing: 0; }
+.eyebrow { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--amb) 35%, #fff); }
+.ov-info h4 { font-size: 13px; font-weight: 650; color: var(--soft); }
+.pop-title { font-size: 12px; font-weight: 650; }
+.pill { font-size: 11.5px; font-weight: 650; }
+
+/* ------------------------------------------------------------------- bar
+ * One slim bar: sections on the left, search on the right. Clear over the
+ * hero, frosted glass once the page scrolls. */
+body.embedded .brand { display: none; }
+/* Inside Nebula: sections centred at the top, search on the right, clear of
+ * the window buttons that Nebula draws in the top-right corner. */
+body.embedded .bar { grid-template-columns: 1fr auto 1fr; }
+body.embedded .bar .tabs { grid-column: 2; justify-self: center; }
+body.embedded .bar-icons { grid-column: 3; justify-self: end; margin-right: 128px; }
+.bar {
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  padding: 8px clamp(20px, 4vw, 56px);
+  transition: background-color 0.5s var(--ease), backdrop-filter 0.5s var(--ease), box-shadow 0.5s var(--ease);
+}
+body[data-view="browse"] .bar, body[data-view="overview"] .bar, body:not([data-view]) .bar { background: transparent; }
+body.scrolled .bar, body.scrolled[data-view="browse"] .bar, body.scrolled[data-view="overview"] .bar {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(32px) saturate(1.3);
+  box-shadow: 0 1px 0 var(--line);
+}
+.bar .tabs { justify-self: start; gap: 4px; padding: 0; background: none; border: 0; backdrop-filter: none; }
+.tabs button { padding: 7px 14px; font-size: 13.5px; font-weight: 600; color: rgba(255, 255, 255, 0.62); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
+.tabs button.active, .tabs button:hover { color: #fff; }
+.tab-ink { top: 4px; bottom: 4px; background: rgba(255, 255, 255, 0.12); box-shadow: none; backdrop-filter: blur(12px); }
+.bar-icons { padding: 0; background: none; border: 0; backdrop-filter: none; }
+.icon-round { width: 36px; height: 36px; color: rgba(255, 255, 255, 0.82); background: rgba(255, 255, 255, 0.07); backdrop-filter: blur(12px); }
+.icon-round:hover, .icon-round.active { background: rgba(255, 255, 255, 0.15); color: #fff; }
+
+/* --------------------------------------------------------------- buttons */
+.btn { border-radius: 999px; padding: 11px 22px; font-size: 14px; }
+.btn.primary { box-shadow: 0 12px 32px -14px color-mix(in srgb, var(--amb) 75%, #000); }
+.btn.primary:hover { opacity: 1; filter: brightness(0.94); }
+.btn.glass { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.14); }
+
+/* ----------------------------------------------------------------- cards
+ * Posters are the colour; frames stay out of the way. */
+.card .art { border-radius: 10px; border-color: rgba(255, 255, 255, 0.06); }
+.card:hover .art, .card:focus-visible .art {
+  transform: translateY(-6px) scale(1.015);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 26px 50px -22px color-mix(in srgb, var(--amb) 80%, #000), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.card strong, .card b { font-weight: 600; letter-spacing: -0.005em; }
+
+/* Hero progress: thin lines that fill; the current one is wider. */
+.hero-dots button { width: 22px; transition: width 0.6s var(--ease), background-color 0.3s; }
+.hero-dots button.active { width: 46px; }
+
+.rail-arrow { top: calc(50% - 44px); bottom: auto; width: 42px; height: 42px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); }
+
+/* -------------------------------------------------------------- overview */
+.ov-poster { border-radius: 12px; box-shadow: 0 40px 80px -36px color-mix(in srgb, var(--amb) 70%, #000), 0 0 0 1px var(--line); }
+.cast-chip { transition: background-color 0.2s, transform 0.4s var(--spring); }
+.cast-chip:hover { transform: translateY(-2px); }
+
+/* ------------------------------------------------------------ scrollbar */
+html { scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border: 3px solid transparent; border-radius: 10px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.26); }
+
+/* Tabs float in a glass capsule so they read over any poster. */
+.bar .tabs {
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 10px 40px -18px rgba(0, 0, 0, 0.8);
+}
+body.scrolled .bar .tabs { background: rgba(255, 255, 255, 0.04); box-shadow: none; }
+body[data-view="browse"] .bar, body[data-view="overview"] .bar { background: linear-gradient(rgba(0, 0, 0, 0.45), transparent); }

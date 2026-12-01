@@ -443,6 +443,57 @@
     syncRails($('rails'));
   }
 
+  /* Ambient light: average the backdrop's colour (a tiny thumbnail) into --amb,
+   * which the page glow and shadows use (revamp.css). */
+  const ambientCache = new Map();
+  function ambient(url) {
+    if (!url) return;
+    const src = img(url, 'w92');
+    const apply = (rgb) => {
+      document.body.style.setProperty('--amb', rgb);
+      // Nebula's own strip and pages share the same light.
+      if (window.parent !== window) window.parent.postMessage({ type: 'online-ambient', rgb }, '*');
+    };
+    if (ambientCache.has(src)) return apply(ambientCache.get(src));
+    const pic = new Image();
+    pic.crossOrigin = 'anonymous';
+    pic.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 12;
+        c.height = 8;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(pic, 0, 0, 12, 8);
+        const d = g.getImageData(0, 0, 12, 8).data;
+        let r = 0, gr = 0, b = 0, w = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const max = Math.max(d[i], d[i + 1], d[i + 2]);
+          const min = Math.min(d[i], d[i + 1], d[i + 2]);
+          const weight = 0.15 + (max - min) / 255 + max / 510; // favour vivid, bright pixels
+          r += d[i] * weight; gr += d[i + 1] * weight; b += d[i + 2] * weight; w += weight;
+        }
+        // Lift to a usable glow brightness without blowing out.
+        let rgb = [r / w, gr / w, b / w];
+        const scale = Math.min(2.2, 190 / Math.max(...rgb, 1));
+        rgb = rgb.map((v) => Math.round(Math.min(255, v * scale)));
+        const value = `rgb(${rgb.join(', ')})`;
+        ambientCache.set(src, value);
+        apply(value);
+      } catch { /* image without CORS: keep the current tone */ }
+    };
+    pic.src = src;
+  }
+
+  // The bar turns to glass once the page scrolls.
+  let scrolledFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (scrolledFrame) return;
+    scrolledFrame = requestAnimationFrame(() => {
+      scrolledFrame = 0;
+      document.body.classList.toggle('scrolled', window.scrollY > 24);
+    });
+  }, { passive: true });
+
   function setHero(items) {
     S.heroItems = items.filter((x) => x.backdrops?.length || x.poster);
     clearInterval(S.heroTimer);
@@ -469,6 +520,7 @@
     copy.classList.remove('swap');
     void copy.offsetWidth;
     copy.classList.add('swap');
+    ambient(item.backdrops?.[0] || item.poster);
     $('heroEyebrow').textContent = mediaOf(item) === 'tv' ? 'Trending series' : 'Trending film';
     $('heroTitle').textContent = titleOf(item);
     $('heroMeta').textContent = [yearOf(item), (item.genres || []).slice(0, 3).join(' · '), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)}` : ''].filter(Boolean).join('   ');
@@ -670,6 +722,7 @@
   function paintOverview(x) {
     const art = img(x.backdrops?.[0] || x.backdrop || x.poster, 'w1280');
     $('ovArt').style.backgroundImage = art ? `url("${art.replace(/"/g, '')}")` : '';
+    ambient(x.backdrops?.[0] || x.backdrop || x.poster);
     if (x.poster) $('ovPoster').src = img(x.poster, 'w500');
     else $('ovPoster').removeAttribute('src');
     $('ovTitle').textContent = titleOf(x);
@@ -930,6 +983,7 @@
     $('qualityNow').textContent = quality;
     const art = i.backdrop || i.still || i.poster;
     if (art) $('backdrop').style.backgroundImage = `url("${img(art, 'w1280').replace(/"/g, '')}")`;
+    if (art) ambient(art);
     document.title = `${heading} · Nebula`;
   }
 
@@ -1515,4 +1569,22 @@
 
   window.NebulaPlayer = { openOverview, showView, state: S, store, send, load, rebuild, openTitle, precheckSubtitle, toast, langsState };
   boot();
+})();
+
+/* Motion: images fade in once loaded instead of popping in (see player.css). */
+(() => {
+  const watch = (img) => {
+    if (img.dataset.mSeen) return;
+    img.dataset.mSeen = '1';
+    if (img.complete && img.naturalWidth) return;
+    img.classList.add('m-wait');
+    const done = () => { img.classList.remove('m-wait'); if (img.naturalWidth) img.classList.add('m-shown'); };
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', done, { once: true });
+  };
+  const scan = (node) => (node.tagName === 'IMG' ? watch(node) : node.querySelectorAll?.('img').forEach(watch));
+  new MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1) scan(n);
+  }).observe(document.body, { childList: true, subtree: true });
+  scan(document.body);
 })();

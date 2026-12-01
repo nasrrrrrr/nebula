@@ -1,6 +1,13 @@
 'use strict';
 
 const releases = {
+  '2.5.0': [
+    'Nebula now updates itself from GitHub: it checks every time it starts and installs the new version when you restart.',
+    'One Nebula.exe for Windows, plus a .dmg for macOS and an AppImage / .deb for Linux.',
+    'A new look: sections in a sidebar, Home / Movies / Series at the top, and light from the film on screen glowing through the app.',
+    'Smoother motion everywhere: page changes, cards, dialogs, menus and the watch screen.',
+    'Fixed Nebula sometimes staying on the loading screen at startup.'
+  ],
   '2.4.0': [
     'Nebula opens on Watch: a rotating hero, clean rows and one top bar for Library, Downloads, My list, History and Settings.',
     'CineSrc is the player. Films and episodes continue exactly where you left off.',

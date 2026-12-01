@@ -30,4 +30,20 @@ function parseLatestYml(text) {
   return out.version ? out : null;
 }
 
-module.exports = { compareVersions, parseLatestYml };
+/**
+ * Pick the release download for this kind of build:
+ *   portable  Windows single exe     dmg  macOS disk image (matching arch)
+ *   appimage  Linux AppImage         deb  Linux .deb package
+ */
+function pickAsset(assets, kind, arch = 'x64') {
+  const list = (assets || []).filter((a) => a && a.name && a.browser_download_url);
+  const archOf = (name) => (/arm64|aarch64/i.test(name) ? 'arm64' : 'x64');
+  const byArch = (items) => items.find((a) => archOf(a.name) === arch) || items[0] || null;
+  if (kind === 'portable') return list.find((a) => /\.exe$/i.test(a.name) && !/setup/i.test(a.name)) || null;
+  if (kind === 'dmg') return byArch(list.filter((a) => /\.dmg$/i.test(a.name)));
+  if (kind === 'appimage') return byArch(list.filter((a) => /\.appimage$/i.test(a.name)));
+  if (kind === 'deb') return byArch(list.filter((a) => /\.deb$/i.test(a.name)));
+  return null;
+}
+
+module.exports = { compareVersions, parseLatestYml, pickAsset };

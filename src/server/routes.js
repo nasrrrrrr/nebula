@@ -14,6 +14,7 @@ const { vidsrcConfig } = require('../providers/config');
 const { parseId, positiveInt } = require('../providers/ids');
 const { nextEpisode, previousEpisode } = require('../online/core');
 const ai = require('../ai');
+const discover = require('./discover');
 
 const json = (body, status = 200, extra = {}) => ({ status, body, type: 'application/json', ...extra });
 const fail = (status, error) => json({ error }, status);
@@ -201,8 +202,14 @@ async function route(url) {
 
   if (path.startsWith('/catalog/')) return catalog(path.split('/').slice(2), params);
 
+  // TMDB discover: genre shelves, streaming originals, top rated (needs the TMDB key).
+  if (path.startsWith('/discover/')) {
+    const body = await discover.route(path, params);
+    return body ? json(body) : null;
+  }
+
   // AI: "more like this", natural-language search, franchise lookup.
-  if (path === '/ai/status') return json({ claude: ai.claudeEnabled() });
+  if (path === '/ai/status') return json({ claude: ai.claudeEnabled(), model: ai.aiModel() });
   if (path === '/ai/search') {
     const q = String(params.get('q') || '').trim();
     if (!q) return fail(400, 'q is required');

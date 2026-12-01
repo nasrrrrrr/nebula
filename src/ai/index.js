@@ -11,6 +11,11 @@ const { twoEmbed } = require('../providers');
 const { TtlCache } = require('../providers/cache');
 const vibe = require('./vibe');
 const claude = require('./claude');
+const groq = require('./groq');
+
+// The AI model in use: Claude when its key is set, otherwise Groq, otherwise none
+// (the local plot / genre / keyword matcher answers instead).
+const model = () => (claude.enabled() ? { name: 'claude', api: claude } : groq.enabled() ? { name: 'groq', api: groq } : null);
 
 const cache = new TtlCache(300);
 const TTL = 30 * 60 * 1000;
@@ -36,6 +41,9 @@ const withTitle = (x) => ({ ...x, title: titleOf(x), overview: x.plot || x.overv
 
 /** Find a Claude pick in 2Embed by title + year. */
 async function resolvePick(pick) {
+  // TMDB first (fast, when a TMDB key is set), then 2Embed's own search.
+  const hit = await require('../server/discover').findTitle(pick.title, pick.year, pick.type === 'tv' ? 'tv' : 'movie').catch(() => null);
+  if (hit) return { ...hit, media: pick.type, why: pick.why };
   const data = await soft(pick.type === 'tv' ? twoEmbed.searchTv(pick.title, 1) : twoEmbed.search(pick.title, 1));
   const results = (data?.results || []).filter(usable);
   const want = titleOf(pick).toLowerCase();
@@ -46,10 +54,9 @@ async function resolvePick(pick) {
 }
 
 async function resolveAll(picks) {
-  const out = [];
-  for (let i = 0; i < picks.length; i += 6) {
-    out.push(...(await Promise.all(picks.slice(i, i + 6).map(resolvePick))));
-  }
+  // All lookups at once: AI answers arrive in a second or two, the lookups
+  // are what the viewer waits on.
+  const out = await Promise.all(picks.slice(0, 24).map(resolvePick));
   return uniq(out.filter(Boolean));
 }
 
@@ -77,11 +84,11 @@ async function franchise(media, id) {
   return cache.wrap(`franchise:${id}`, TTL, async () => {
     const seed = await seedMeta('movie', id);
     if (!seed) return { source: 'none', results: [] };
-    if (claude.enabled()) {
+    if (model()) {
       try {
-        const picks = await claude.franchise(seed);
+        const picks = await model().api.franchise(seed);
         const results = await resolveAll(picks.map((p) => ({ ...p, type: 'movie' })));
-        if (results.length >= 2) return { source: 'claude', key: null, results: sortByYear(results) };
+        if (results.length >= 2) return { source: model().name, key: null, results: sortByYear(results) };
       } catch { /* fall back */ }
     }
     for (const key of vibe.franchiseKeys(seed.title)) {
@@ -111,10 +118,10 @@ async function similar(media, id) {
     const inSeries = new Set((series?.results || []).map(idOf));
     const same = (x) => idOf(x) === id || String(x.tmdb_id) === String(seed.tmdb_id) || x.imdb_id === seed.imdb_id || inSeries.has(idOf(x));
 
-    if (claude.enabled()) {
+    if (model()) {
       try {
-        const results = (await resolveAll(await claude.similar(seed))).filter((x) => !same(x));
-        if (results.length >= 6) return { source: 'claude', results: results.slice(0, 18) };
+        const results = (await resolveAll(await model().api.similar(seed))).filter((x) => !same(x));
+        if (results.length >= 6) return { source: model().name, results: results.slice(0, 18) };
       } catch { /* fall back */ }
     }
 
@@ -140,10 +147,10 @@ async function search(text) {
   if (!q) return { source: 'none', request: null, results: [] };
   return cache.wrap(`search:${q.toLowerCase()}`, TTL, async () => {
     const request = vibe.parseRequest(q);
-    if (claude.enabled()) {
+    if (model()) {
       try {
-        const results = await resolveAll(await claude.search(q));
-        if (results.length >= 4) return { source: 'claude', request, results };
+        const results = await resolveAll(await model().api.search(q));
+        if (results.length >= 4) return { source: model().name, request, results };
       } catch { /* fall back */ }
     }
     const medias = request.media ? [request.media] : ['movie', 'tv'];
@@ -162,4 +169,12 @@ async function search(text) {
   });
 }
 
-module.exports = { similar, search, franchise, claudeEnabled: claude.enabled, setKeyProvider: claude.setKeyProvider };
+module.exports = {
+  similar,
+  search,
+  franchise,
+  claudeEnabled: claude.enabled,
+  aiModel: () => model()?.name || null,
+  setKeyProvider: claude.setKeyProvider,
+  setGroqKeyProvider: groq.setKeyProvider
+};

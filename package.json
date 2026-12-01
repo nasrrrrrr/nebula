@@ -1,6 +1,6 @@
 {
   "name": "nebula",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "description": "Nebula - a quiet desktop media library",
   "author": "Nasr",
@@ -38,6 +38,12 @@
     "win": {
       "icon": "build/icon.png",
       "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
         {
           "target": "portable",
           "arch": [
@@ -118,6 +124,16 @@
         "libuuid1",
         "libsecret-1-0"
       ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nebula",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Nebula-Setup-${version}.exe"
     }
   },
   "dependencies": {

@@ -20,6 +20,9 @@ const IS_SMOKE = process.env.NEBULA_SMOKE === '1';
 
 if (IS_SMOKE && process.env.NEBULA_SMOKE_DATA) {
   app.setPath('userData', process.env.NEBULA_SMOKE_DATA);
+} else if (!app.isPackaged && process.env.NEBULA_DATA_DIR) {
+  // Development: run against a separate profile folder.
+  app.setPath('userData', process.env.NEBULA_DATA_DIR);
 }
 
 const VIDEO_EXT = new Set([
@@ -222,7 +225,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      spellcheck: false
+      spellcheck: false,
+      // The intro sound plays before the first click.
+      autoplayPolicy: 'no-user-gesture-required'
     }
   });
 
@@ -840,6 +845,9 @@ ipcMain.handle('online:url', async () => {
 const { handle: handleOnline } = require('./server/routes');
 // Claude picks use the key from Settings → Preferences → AI (or ANTHROPIC_API_KEY).
 require('./ai').setKeyProvider(() => readState().prefs.anthropicKey || process.env.ANTHROPIC_API_KEY || '');
+require('./ai').setGroqKeyProvider(() => readState().prefs.groqKey || process.env.GROQ_API_KEY || '');
+// Watch screen shelves (genres, streaming originals) come from TMDB discover.
+require('./server/discover').configure((route, params) => tmdbRequest(route, params), app.getLocaleCountryCode?.() || 'US');
 ipcMain.handle('online:get', async (_event, route) => {
   if (typeof route !== 'string' || !/^\/(catalog|availability|ai)\/[\w/.?=&%+-]+$/.test(route)) return { status: 400, body: { error: 'Bad route' } };
   const result = await handleOnline(new URL(route, 'http://127.0.0.1'));
@@ -937,6 +945,12 @@ ipcMain.on('win:toggle', () => {
 ipcMain.on('win:close', () => mainWindow?.close());
 
 /* ------------------------------------------------------------------- run */
+
+// Motion follows Nebula's own Reduce motion setting, not Windows' "Animation
+// effects" switch: with that off, every animation and smooth scroll vanished.
+try {
+  app.commandLine.appendSwitch(readState().prefs.reduceMotion ? 'force-prefers-reduced-motion' : 'force-prefers-no-reduced-motion');
+} catch { /* first run: defaults apply */ }
 
 // A portable update downloaded last time is swapped in before anything opens.
 const restartingIntoUpdate = applyPendingUpdate();

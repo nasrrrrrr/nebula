@@ -1,0 +1,375 @@
+'use strict';
+
+/* Nebula 2.6 extras, loaded last:
+ *  - interface sounds and the intro sound (Web Audio, synthesised: no files)
+ *  - the intro animation on the launch screen
+ *  - theater mode, trailers and sounds asked for by the Watch player
+ *  - Settings in tabs
+ *  - History: the films and episodes you watched, newest first
+ */
+
+/* ================================================================ sounds */
+
+const sound = (() => {
+  let ctx = null;
+  let master = null;
+  const enabled = () => state?.prefs?.uiSounds !== false;
+
+  function audio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.9;
+      const comp = ctx.createDynamicsCompressor();
+      master.connect(comp).connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function tone({ freq = 880, to = null, type = 'sine', at = 0, dur = 0.08, gain = 0.05, attack = 0.004 }) {
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime + at;
+    const osc = a.createOscillator();
+    const g = a.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g).connect(master);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  function noise({ at = 0, dur = 0.3, gain = 0.05, from = 400, to = 4000, q = 0.8 }) {
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime + at;
+    const buffer = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource();
+    src.buffer = buffer;
+    const filter = a.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter).connect(g).connect(master);
+    src.start(t);
+  }
+
+  const cues = {
+    hover: () => tone({ freq: 2600, dur: 0.03, gain: 0.008 }),
+    tick: () => tone({ freq: 1500, to: 1200, type: 'triangle', dur: 0.05, gain: 0.03 }),
+    select: () => { tone({ freq: 660, type: 'triangle', dur: 0.07, gain: 0.035 }); tone({ freq: 990, type: 'triangle', at: 0.05, dur: 0.1, gain: 0.03 }); },
+    open: () => noise({ dur: 0.28, gain: 0.03, from: 500, to: 3500 }),
+    close: () => noise({ dur: 0.22, gain: 0.025, from: 3000, to: 500 }),
+    play: () => {
+      tone({ freq: 110, to: 55, dur: 0.45, gain: 0.12, type: 'sine' });
+      tone({ freq: 523, type: 'triangle', at: 0.04, dur: 0.3, gain: 0.03 });
+      tone({ freq: 784, type: 'triangle', at: 0.1, dur: 0.4, gain: 0.025 });
+    },
+    // The intro: a deep hit, a rising swell and a bright chord that blooms and fades.
+    intro: () => {
+      tone({ freq: 70, to: 32, dur: 1.4, gain: 0.32, attack: 0.01 });
+      tone({ freq: 140, to: 70, dur: 0.6, gain: 0.08, type: 'triangle', attack: 0.005 });
+      noise({ at: 0, dur: 1.1, gain: 0.05, from: 180, to: 6000, q: 0.6 });
+      [261.6, 329.6, 392, 493.9, 587.3].forEach((f, i) => {
+        tone({ freq: f, type: 'sine', at: 0.35 + i * 0.07, dur: 2.2, gain: 0.035, attack: 0.25 });
+        tone({ freq: f * 2, type: 'triangle', at: 0.45 + i * 0.07, dur: 1.6, gain: 0.008, attack: 0.3 });
+      });
+    }
+  };
+
+  function play(name, { force = false } = {}) {
+    if (!force && !enabled()) return;
+    if (document.body.classList.contains('reduce-motion') && name === 'hover') return;
+    try { cues[name]?.(); } catch { /* audio is optional */ }
+  }
+
+  return { play };
+})();
+
+// Sounds for Nebula's own controls.
+document.addEventListener('click', (event) => {
+  const b = event.target.closest('button, .tile, [data-act]');
+  if (!b || b.disabled) return;
+  if (b.matches('.tile, .online-card')) sound.play('select');
+  else if (b.closest('dialog') && /close|cancel/i.test(b.dataset.act || '')) sound.play('close');
+  else sound.play('tick');
+}, true);
+let hoveredTile = null;
+document.addEventListener('pointerover', (event) => {
+  const tile = event.target.closest?.('.tile, .online-card, .shell-nav button');
+  if (tile && tile !== hoveredTile) { hoveredTile = tile; sound.play('hover'); }
+  else if (!tile) hoveredTile = null;
+}, { passive: true });
+new MutationObserver((records) => {
+  for (const r of records) if (r.target.matches?.('dialog') && r.target.open) sound.play('open');
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+
+/* ================================================================= intro */
+
+const intro = { done: false, started: performance.now(), skip: null };
+
+(function runIntro() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  // Intro on unless turned off in Settings (state may still be loading).
+  const off = () => state?.prefs?.introAnimation === false || document.body.classList.contains('reduce-motion');
+  splash.classList.add('intro');
+  splash.innerHTML = `
+    <div class="intro-stage">
+      <div class="intro-rays" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--r:${i * (360 / 14)}deg;--d:${(i % 5) * 60}ms"></i>`).join('')}</div>
+      <div class="intro-glow"></div>
+      <img class="intro-mark" src="../../assets/icon.png" alt="" />
+      <div class="intro-word">${'nebula'.split('').map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
+      <div class="intro-load"><i></i></div>
+      <p class="intro-note">Getting your films ready…</p>
+    </div>`;
+  const finish = () => { intro.done = true; };
+  const length = 2600;
+  intro.timer = setTimeout(finish, length);
+  intro.skip = () => { clearTimeout(intro.timer); finish(); hideSplash(); };
+  splash.addEventListener('click', () => intro.skip());
+  window.addEventListener('keydown', function skipKey() { if (!intro.done) intro.skip(); window.removeEventListener('keydown', skipKey); });
+  // The sound waits for state, so the setting is respected.
+  const start = Date.now();
+  (function waitState() {
+    if (typeof state !== 'undefined' && state?.prefs) {
+      if (off()) { clearTimeout(intro.timer); finish(); return; }
+      if (state.prefs.introSound !== false) sound.play('intro', { force: true });
+      return;
+    }
+    if (Date.now() - start < 1200) requestAnimationFrame(waitState);
+  })();
+  setTimeout(() => splash.classList.add('slow'), 4500);
+})();
+
+// The launch screen stays until the intro has played, then flies into the app.
+const hideSplashBase = hideSplash;
+hideSplash = function hideSplashAfterIntro() {
+  if (!intro.done) {
+    const left = 2600 - (performance.now() - intro.started);
+    return setTimeout(() => { intro.done = true; hideSplashAfterIntro(); }, Math.max(0, left));
+  }
+  hideSplashBase();
+};
+
+// "Who's watching?" and the first-run wizard wait for the intro to finish.
+for (const name of ['openProfilesPicker', 'openWizard']) {
+  const base = window[name];
+  if (typeof base !== 'function') continue;
+  window[name] = function afterIntro(...args) {
+    if (document.getElementById('splash') && !document.getElementById('splash').classList.contains('gone')) {
+      return setTimeout(() => afterIntro(...args), 120);
+    }
+    return base(...args);
+  };
+}
+
+/* ============================================== messages from Watch player */
+
+window.addEventListener('message', (event) => {
+  const frame = document.querySelector('#online iframe');
+  if (!frame || event.source !== frame.contentWindow) return;
+  const data = event.data || {};
+  if (data.type === 'online-cinema') {
+    document.body.classList.toggle('theater', Boolean(data.on));
+  } else if (data.type === 'online-sfx') {
+    if (['hover', 'tick', 'select', 'open', 'close', 'play'].includes(data.name)) sound.play(data.name);
+  } else if (data.type === 'online-trailer') {
+    const key = String(data.key || '');
+    if (/^[\w-]{11}$/.test(key)) openTrailer(key, String(data.title || 'Trailer').slice(0, 200));
+  }
+});
+
+/* ======================================================= settings in tabs */
+
+const SETTINGS_TABS = [
+  ['general', 'General', ['Appearance']],
+  ['profiles', 'Profiles', ['Profiles']],
+  ['playback', 'Playback', ['Playback', 'Watch online', 'Sound and motion']],
+  ['library', 'Library', ['Library', 'Catalog', 'Downloads']],
+  ['home', 'Home', ['Home']],
+  ['ai', 'AI', ['AI']],
+  ['data', 'Data', ['Data']],
+  ['about', 'About', ['Updates & About']]
+];
+let settingsTab = 'general';
+
+function soundMotionHtml() {
+  return `<section class="set-section" data-generated="sound">
+    <h2>Sound and motion</h2>
+    ${switchRow('Interface sounds', 'Soft clicks and swishes as you move around Nebula.', 'uiSounds', true)}
+    ${switchRow('Intro animation', 'Play the Nebula intro when the app starts.', 'introAnimation', true)}
+    ${switchRow('Intro sound', 'Play a sound with the intro.', 'introSound', true)}
+    ${switchRow('Play films full screen', 'Pressing Play goes full screen. Press Esc to keep watching in the window.', 'playFullscreen', true)}
+  </section>`;
+}
+
+function tabbedSettings() {
+  const settings = document.querySelector('#view .settings');
+  if (!settings || settings.dataset.tabbed) return;
+  settings.dataset.tabbed = '1';
+  // Preferences holds several groups under h3 headings: give each its own section.
+  const prefs = settings.querySelector('.prefs-extra');
+  if (prefs) {
+    let current = null;
+    for (const node of [...prefs.children]) {
+      if (node.matches('h3.set-h3')) {
+        current = document.createElement('section');
+        current.className = 'set-section';
+        current.innerHTML = `<h2>${esc(node.textContent)}</h2>`;
+        prefs.before(current);
+        node.remove();
+      } else if (current && !node.matches('h2, .set-sub')) {
+        current.append(node);
+      }
+    }
+    prefs.remove();
+  }
+  settings.querySelector('.set-section')?.insertAdjacentHTML('beforebegin', soundMotionHtml());
+  const sections = [...settings.querySelectorAll('.set-section')];
+  const tabOf = (section) => {
+    const title = section.querySelector('h2')?.textContent.trim() || '';
+    return (SETTINGS_TABS.find(([, , names]) => names.includes(title)) || SETTINGS_TABS[0])[0];
+  };
+  sections.forEach((s) => { s.dataset.tab = tabOf(s); });
+  const used = SETTINGS_TABS.filter(([id]) => sections.some((s) => s.dataset.tab === id));
+  if (!used.some(([id]) => id === settingsTab)) settingsTab = used[0]?.[0] || 'general';
+  const bar = document.createElement('nav');
+  bar.className = 'set-tabs';
+  bar.setAttribute('role', 'tablist');
+  bar.innerHTML = used.map(([id, label]) => `<button type="button" role="tab" data-set-tab="${id}" class="${id === settingsTab ? 'active' : ''}" aria-selected="${id === settingsTab}">${esc(label)}</button>`).join('') + '<span class="set-tabs-ink" aria-hidden="true"></span>';
+  settings.prepend(bar);
+  showSettingsTab(settingsTab, { instant: true });
+}
+
+function showSettingsTab(id, { instant = false } = {}) {
+  settingsTab = id;
+  const settings = document.querySelector('#view .settings');
+  if (!settings) return;
+  settings.querySelectorAll('[data-set-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.setTab === id);
+    b.setAttribute('aria-selected', String(b.dataset.setTab === id));
+  });
+  settings.querySelectorAll('.set-section').forEach((s) => {
+    const show = s.dataset.tab === id;
+    s.hidden = !show;
+    if (show && !instant) {
+      s.classList.remove('set-in');
+      void s.offsetWidth;
+      s.classList.add('set-in');
+    }
+  });
+  const active = settings.querySelector('[data-set-tab].active');
+  const ink = settings.querySelector('.set-tabs-ink');
+  if (active && ink) {
+    ink.style.width = `${active.offsetWidth}px`;
+    ink.style.transform = `translateX(${active.offsetLeft}px)`;
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const tab = event.target.closest('[data-set-tab]');
+  if (tab) showSettingsTab(tab.dataset.setTab);
+});
+
+/* ============================================================== history */
+
+function watchedOnline() {
+  try {
+    const list = JSON.parse(localStorage.getItem(`online.${state.activeProfileId}.vidsrc.recent`) || '[]');
+    return Array.isArray(list) ? list.filter((x) => x && x.id && x.title) : [];
+  } catch {
+    return [];
+  }
+}
+
+function dayLabel(at) {
+  const d = new Date(at);
+  const today = new Date();
+  const days = Math.floor((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+}
+
+function historyPage() {
+  const page = document.querySelector('#view .page');
+  if (!page || page.querySelector('.watched')) return;
+  const items = watchedOnline().sort((a, b) => (b.at || 0) - (a.at || 0));
+  const head = page.querySelector('.page-head');
+  if (head) {
+    const title = head.querySelector('.page-title');
+    if (title) title.textContent = 'History';
+    const sub = head.querySelector('.page-sub') || head.querySelector('div')?.appendChild(document.createElement('p'));
+    if (sub) { sub.className = 'page-sub'; sub.textContent = items.length ? `${items.length} title${items.length === 1 ? '' : 's'} you've watched, newest first.` : ''; }
+  }
+  const box = document.createElement('div');
+  box.className = 'watched';
+  if (!items.length) {
+    box.innerHTML = `<div class="watched-empty"><strong>Nothing watched yet</strong><span>Films and episodes you play show up here so you can pick them up again.</span>
+      <button class="btn primary" data-act="shell-go" data-view="watch">Find something to watch</button></div>`;
+  } else {
+    let lastDay = '';
+    box.innerHTML = items.map((x, i) => {
+      const day = dayLabel(x.at || Date.now());
+      const header = day !== lastDay ? `<h2 class="watched-day">${esc(day)}</h2>` : '';
+      lastDay = day;
+      const art = String(x.backdrop || x.poster || '').replace('/t/p/original/', x.backdrop ? '/t/p/w780/' : '/t/p/w342/');
+      const pct = x.progress && x.duration ? Math.min(100, (x.progress / x.duration) * 100) : 0;
+      const done = pct > 92;
+      const ep = x.season ? `S${x.season} · E${x.episode}` : (x.type === 'tv' ? 'Series' : 'Film');
+      const time = x.at ? new Date(x.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+      return `${header}<button class="watched-row" style="--i:${i % 14}" data-act="watched-open" data-id="${esc(x.id)}" data-type="${x.type === 'tv' ? 'tv' : 'movie'}" data-season="${x.season || ''}" data-episode="${x.episode || ''}">
+        <span class="watched-art ${x.backdrop ? 'wide' : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</span>
+        <span class="watched-copy"><strong>${esc(x.title)}</strong><small>${esc([ep, done ? 'Finished' : pct ? `${Math.round(pct)}% watched` : '', time].filter(Boolean).join('  ·  '))}</small></span>
+        <span class="watched-go">${icon(done ? 'play' : 'play', 16)}<span>${done ? 'Watch again' : 'Continue'}</span></span>
+      </button>`;
+    }).join('');
+  }
+  (head || page.firstElementChild)?.after(box);
+  // Local videos you played stay below, under their own heading.
+  const rest = [...page.children].filter((n) => n !== head && n !== box);
+  if (rest.length && items.length) {
+    const empty = page.querySelector(':scope > .empty');
+    if (empty) empty.remove();
+    else box.insertAdjacentHTML('afterend', '<h2 class="watched-day local">Videos on this computer</h2>');
+  } else if (!items.length) {
+    page.querySelector(':scope > .empty')?.remove();
+  }
+  hydrateIcons(box);
+}
+
+document.addEventListener('click', (event) => {
+  const row = event.target.closest('[data-act="watched-open"]');
+  if (!row) return;
+  event.stopPropagation();
+  openOnline({ id: row.dataset.id, type: row.dataset.type, season: row.dataset.season, episode: row.dataset.episode });
+}, true);
+
+/* ========================================================== render hook */
+
+const renderBeforeExtras = render;
+render = function renderWithExtras() {
+  renderBeforeExtras();
+  try {
+    if (ui.view === 'settings' && !ui.query.trim()) tabbedSettings();
+    if (ui.view === 'history' && !ui.query.trim()) historyPage();
+  } catch (error) {
+    console.error('Nebula extras', error);
+  }
+};

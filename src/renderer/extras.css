@@ -1,0 +1,163 @@
+/* Nebula 2.6 extras (see extras.js), loaded last. */
+
+/* No visible scrollbars anywhere; scrolling still works (and glides). */
+*, html, body { scrollbar-width: none; }
+::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none; }
+
+/* ================================================================= intro
+ * One orchestrated moment: light gathers, the mark lands with a hit, the
+ * letters open out, rays burst, and the whole thing flies toward you. */
+.splash.intro { background: #000; gap: 0; overflow: hidden; }
+.intro-stage { position: relative; display: grid; justify-items: center; gap: 22px; }
+.intro-glow {
+  position: absolute;
+  left: 50%;
+  top: 46px;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), rgba(140, 150, 255, 0.12) 35%, transparent 65%);
+  filter: blur(10px);
+  opacity: 0;
+  transform: scale(0.3);
+  animation: introGlow 2.4s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+@keyframes introGlow {
+  0% { opacity: 0; transform: scale(0.3); }
+  30% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0.35; transform: scale(1); }
+}
+.intro-rays { position: absolute; left: 50%; top: 46px; width: 0; height: 0; }
+.intro-rays i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 46vmax;
+  margin-left: -1px;
+  transform-origin: 50% 0;
+  transform: rotate(var(--r)) scaleY(0);
+  background: linear-gradient(rgba(255, 255, 255, 0.55), transparent 70%);
+  opacity: 0;
+  animation: introRay 1.5s cubic-bezier(0.16, 1, 0.3, 1) calc(0.42s + var(--d)) both;
+}
+@keyframes introRay {
+  0% { opacity: 0; transform: rotate(var(--r)) scaleY(0); }
+  25% { opacity: 0.9; }
+  100% { opacity: 0; transform: rotate(var(--r)) scaleY(1); }
+}
+.intro-mark {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 80px -20px rgba(160, 170, 255, 0.5);
+  animation: introMark 1.2s cubic-bezier(0.34, 1.45, 0.64, 1) 0.1s both;
+}
+@keyframes introMark {
+  0% { opacity: 0; transform: scale(2.6) rotate(-18deg); filter: blur(18px); }
+  55% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; }
+}
+.intro-word { position: relative; display: flex; gap: 0.16em; font: 600 15px/1 var(--font-display, "Segoe UI", sans-serif); letter-spacing: 0.5em; text-indent: 0.5em; color: #fff; text-transform: lowercase; }
+.intro-word span { display: inline-block; opacity: 0; animation: introLetter 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(0.55s + var(--i) * 60ms) both; }
+@keyframes introLetter { from { opacity: 0; transform: translateY(14px) scale(0.8); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.intro-load { position: relative; width: 140px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.1); opacity: 0; animation: introFade 0.5s ease 1.2s both; }
+.intro-load i { position: absolute; inset: 0; width: 40%; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); animation: introLoad 1.3s ease-in-out infinite; }
+@keyframes introLoad { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
+@keyframes introFade { to { opacity: 1; } }
+.intro-note { position: absolute; top: calc(100% + 18px); margin: 0; white-space: nowrap; font-size: 12.5px; color: rgba(255, 255, 255, 0.5); opacity: 0; transition: opacity 0.6s; }
+.splash.slow .intro-note { opacity: 1; }
+/* Leaving: fly toward the viewer and dissolve into the app. */
+.splash.intro.gone { opacity: 0; visibility: hidden; filter: none; transition: opacity 0.75s cubic-bezier(0.65, 0, 0.35, 1), visibility 0.75s; }
+.splash.intro.gone .intro-stage { transform: scale(2.4); filter: blur(14px); transition: transform 0.8s cubic-bezier(0.7, 0, 0.84, 0), filter 0.8s; }
+body.reduce-motion .splash.intro *, body.reduce-motion .splash.intro { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+
+/* ============================================================== theater
+ * While a film plays, the sidebar slides away and the player fills the window. */
+.shell-side { transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1), background-color 0.5s, opacity 0.4s; }
+body.theater .shell-side { transform: translateX(-100%); opacity: 0; pointer-events: none; }
+body.shell .online { transition: opacity 0.38s var(--m-out, ease), transform 0.48s var(--m-out, ease), left 0.55s cubic-bezier(0.65, 0, 0.35, 1); }
+body.theater.shell .online { left: 0; }
+body.theater .shell-win { background: rgba(0, 0, 0, 0.25); }
+
+/* ======================================================== settings tabs */
+.set-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 22px;
+  padding: 4px;
+  overflow-x: auto;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(20px);
+}
+.set-tabs button {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 0.25s;
+}
+.set-tabs button:hover, .set-tabs button.active { color: var(--text); }
+.set-tabs-ink {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  transition: transform 0.5s var(--m-spring, ease), width 0.5s var(--m-spring, ease);
+}
+.set-section.set-in { animation: setIn 0.5s var(--m-out, ease) both; }
+.set-section.set-in + .set-section.set-in { animation-delay: 60ms; }
+@keyframes setIn { from { opacity: 0; transform: translateY(12px); } }
+
+/* =============================================================== history */
+.watched { display: grid; gap: 4px; margin-bottom: 34px; }
+.watched-day { margin: 22px 0 8px; font: 650 15px/1.2 var(--font-display, sans-serif); letter-spacing: -0.01em; color: var(--muted); }
+.watched-day:first-child { margin-top: 0; }
+.watched-day.local { margin-top: 10px; }
+.watched-row {
+  display: grid;
+  grid-template-columns: 168px 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 16px;
+  text-align: left;
+  border: 1px solid transparent;
+  animation: setIn 0.5s var(--m-out, ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+  transition: background-color 0.25s, border-color 0.25s, transform 0.45s var(--m-spring, ease);
+}
+.watched-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); border-color: var(--line); transform: translateX(4px); }
+.watched-art { position: relative; height: 94px; border-radius: 10px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; }
+.watched-art img { height: 100%; width: 100%; object-fit: cover; transition: transform 0.7s var(--m-out, ease); }
+.watched-art:not(.wide) img { width: auto; aspect-ratio: 2 / 3; border-radius: 6px; }
+.watched-row:hover .watched-art img { transform: scale(1.05); }
+.watched-art .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.2); }
+.watched-art .bar i { display: block; height: 100%; background: var(--accent); }
+.watched-copy { display: grid; gap: 4px; min-width: 0; }
+.watched-copy strong { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watched-copy small { font-size: 12.5px; color: var(--muted); }
+.watched-go { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); opacity: 0; transform: translateX(-6px); transition: opacity 0.25s, transform 0.4s var(--m-spring, ease); }
+.watched-row:hover .watched-go { opacity: 1; transform: none; }
+.watched-empty { display: grid; justify-items: start; gap: 8px; padding: 30px; border-radius: 18px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.watched-empty strong { font: 650 18px/1.2 var(--font-display, sans-serif); }
+.watched-empty span { color: var(--muted); margin-bottom: 8px; }
+
+/* Trailers open above the Watch screen (which sits at z-index 90). */
+body.shell .trailer { z-index: 94; }

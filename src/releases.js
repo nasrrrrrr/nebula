@@ -1,6 +1,19 @@
 'use strict';
 
 const releases = {
+  '2.6.0': [
+    'A Netflix-style intro with sound when Nebula opens, and soft sounds as you move around (Settings → Playback → Sound and motion).',
+    'Press Play and the film goes full screen. Press Esc to keep watching in the window, with the sidebar out of the way.',
+    'A much longer Home: Only on Netflix, Disney+, Prime Video, Apple TV+, HBO and Max, Paramount+, plus genre rows like Horror nights and Sci-fi worlds.',
+    'The billboard slides between films, with arrows, and every title has a Trailer button again.',
+    'Series pages list every season and episode with pictures. Type a number, a name or s2e5 to jump straight there.',
+    'Genres everywhere: pick Horror, Thriller, Comedy and more under Movies, Series and Search.',
+    'AI search with your own free Groq key (Settings → AI), and it is much faster.',
+    'History shows the films and episodes you watched, by day. Continue watching uses wide pictures.',
+    'Settings are organised in tabs. Scrollbars are gone and rows scroll with arrows.',
+    'Animations now run even when Windows animation effects are turned off. Use Reduce motion in Nebula to turn them off.',
+    'Windows: a one-click Setup installer next to the single Nebula.exe.'
+  ],
   '2.5.0': [
     'Nebula now updates itself from GitHub: it checks every time it starts and installs the new version when you restart.',
     'One Nebula.exe for Windows, plus a .dmg for macOS and an AppImage / .deb for Linux.',

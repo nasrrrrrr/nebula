@@ -3472,6 +3472,7 @@ function handleAction(el) {
       applyTheme(state.prefs.theme, state.prefs.accent);
       persist();
       render();
+      toast('The Watch screen follows this after Nebula restarts');
       break;
     case 'kind':
       ui.kind = el.dataset.kind;

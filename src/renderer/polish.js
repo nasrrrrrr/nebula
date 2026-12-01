@@ -139,6 +139,7 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   url.searchParams.set('autonext', prefs.onlineAutonext === false ? '0' : '1');
   url.searchParams.set('provider', ['cinesrc', 'vidsrc', '2embed'].includes(prefs.onlineProvider) ? prefs.onlineProvider : 'cinesrc');
   url.searchParams.set('pv', String(prefs.onlinePrefsAt || 0));
+  url.searchParams.set('fullscreen', prefs.playFullscreen === false ? '0' : '1');
   if (id) {
     url.searchParams.set('id', id);
     url.searchParams.set('type', type === 'tv' ? 'tv' : 'movie');

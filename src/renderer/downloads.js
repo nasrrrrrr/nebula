@@ -173,6 +173,12 @@ function switchRow(label, description, key, fallback) {
     <button class="switch ${on ? 'on' : ''}" data-act="pref-switch" data-key="${esc(key)}" data-fallback="${fallback ? 1 : 0}" role="switch" aria-checked="${Boolean(on)}" aria-label="${esc(label)}"></button></div>`;
 }
 
+function aiKeyRow(provider, label, description, saved, placeholder) {
+  return `<div class="set-row"><div class="set-copy"><strong>${esc(label)}</strong><span>${esc(description)}</span></div>
+    <form class="ai-key" data-ai-key="${provider}"><input type="password" autocomplete="off" spellcheck="false" placeholder="${saved ? 'Key saved' : placeholder}" aria-label="${esc(label)}" />
+    <button class="btn ghost" type="submit">${saved ? 'Replace' : 'Save'}</button>${saved ? `<button class="btn ghost" type="button" data-act="ai-key-clear" data-provider="${provider}">Remove</button>` : ''}</form></div>`;
+}
+
 function preferencesHtml() {
   const p = state.prefs;
   const withDefault = (key, value) => { if (p[key] === undefined) p[key] = value; };
@@ -197,10 +203,8 @@ function preferencesHtml() {
     ${switchRow('Open in Watch', 'Start Nebula on the watch screen instead of your library.', 'startInWatch', true)}
     ${switchRow('Continue watching online', 'Show titles you started in the online player.', 'homeOnlineRail', true)}
     <h3 class="set-h3">AI</h3>
-    <div class="set-row"><div class="set-copy"><strong>Claude API key</strong>
-      <span>Optional. Smarter recommendations and mood search with Claude. Without a key, Nebula matches plots and moods on this computer.</span></div>
-      <form class="ai-key" data-ai-key><input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="${p.anthropicKey ? 'Key saved' : 'sk-ant-…'}" aria-label="Claude API key" />
-      <button class="btn ghost" type="submit">${p.anthropicKey ? 'Replace' : 'Save'}</button>${p.anthropicKey ? '<button class="btn ghost" type="button" data-act="ai-key-clear">Remove</button>' : ''}</form></div>
+    ${aiKeyRow('groq', 'Groq API key', 'Optional. Fast AI picks for mood search and More like this. Get a free key at console.groq.com. The key stays on this computer.', p.groqKey, 'gsk_…')}
+    ${aiKeyRow('anthropic', 'Claude API key', 'Optional. Used instead of Groq when both are set. Without a key, Nebula matches plots and moods on this computer.', p.anthropicKey, 'sk-ant-…')}
   </section>`;
 }
 
@@ -278,11 +282,13 @@ handleAction = function handleActionWithOffline(el) {
         render();
         toast('New downloads will be saved there');
       });
-    case 'ai-key-clear':
-      state.prefs = { ...state.prefs, anthropicKey: '' };
+    case 'ai-key-clear': {
+      const groq = d.provider === 'groq';
+      state.prefs = { ...state.prefs, [groq ? 'groqKey' : 'anthropicKey']: '' };
       persist();
       render();
-      return toast('Claude key removed');
+      return toast(groq ? 'Groq key removed' : 'Claude key removed');
+    }
     case 'pref-switch': {
       const key = d.key;
       const current = state.prefs[key] ?? d.fallback === '1';
@@ -342,10 +348,12 @@ detailObserver.observe(document.getElementById('detail'), { childList: true, sub
 document.addEventListener('submit', (event) => {
   if (!event.target.matches?.('[data-ai-key]')) return;
   event.preventDefault();
-  const key = document.getElementById('ai-key').value.trim();
-  if (!/^sk-ant-[\w-]{20,}$/.test(key)) return toast('That does not look like an Anthropic API key', 'bad');
-  state.prefs = { ...state.prefs, anthropicKey: key };
+  const groq = event.target.dataset.aiKey === 'groq';
+  const key = event.target.querySelector('input').value.trim();
+  if (groq && !/^gsk_[A-Za-z0-9]{20,}$/.test(key)) return toast('That does not look like a Groq API key (it starts with gsk_)', 'bad');
+  if (!groq && !/^sk-ant-[\w-]{20,}$/.test(key)) return toast('That does not look like an Anthropic API key', 'bad');
+  state.prefs = { ...state.prefs, [groq ? 'groqKey' : 'anthropicKey']: key };
   persist();
   render();
-  toast('Claude is on for recommendations and search');
+  toast(groq ? 'Groq is on for AI search and recommendations' : 'Claude is on for recommendations and search');
 });

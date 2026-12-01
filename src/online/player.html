@@ -7,6 +7,7 @@
   <title>Nebula · Watch</title>
   <link rel="stylesheet" href="/player.css" />
   <link rel="stylesheet" href="/revamp.css" />
+  <link rel="stylesheet" href="/features.css" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -50,9 +51,12 @@
           <div class="row">
             <button class="btn primary" id="heroPlay" type="button"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>Watch now</button>
             <button class="btn glass" id="heroNext" type="button">More info</button>
+            <button class="btn glass" id="heroTrailer" type="button" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5.5 3.5-5.5 3.5z" /></svg>Trailer</button>
           </div>
         </div>
         <div class="hero-dots" id="heroDots"></div>
+        <button class="hero-nav prev" id="heroPrev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg></button>
+        <button class="hero-nav next" id="heroNextSlide" type="button" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg></button>
       </div>
 
       <div class="rails" id="rails"></div>
@@ -65,6 +69,7 @@
           <button type="button" data-window="month">This month</button>
         </div>
       </div>
+      <div class="genre-chips tab-genres" id="tabGenres" role="tablist" aria-label="Genres" hidden></div>
       <p class="status" id="catalogStatus" role="status"></p>
       <div class="cards" id="cards"></div>
       <div class="more"><button class="btn glass" id="more" type="button" hidden>Load more</button></div>
@@ -83,6 +88,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input id="bigQ" type="search" placeholder="Search for movies & TV shows…" autocomplete="off" spellcheck="false" aria-label="Search" />
         </form>
+        <div class="filter-row">
+          <div class="kind-chips" id="kindChips" role="tablist" aria-label="Type">
+            <button type="button" data-kind="all" class="active">All</button><button type="button" data-kind="movie">Films</button><button type="button" data-kind="tv">Series</button>
+          </div>
+          <div class="genre-chips" id="genreChips" role="tablist" aria-label="Genre"></div>
+        </div>
         <div class="recent" id="recentBox" hidden>
           <div class="recent-head"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Recent searches</span><button type="button" id="recentClear">Clear</button></div>
           <div class="recent-chips" id="recentChips"></div>
@@ -108,6 +119,7 @@
             <div class="ov-facts" id="ovMeta"></div>
             <div class="row ov-actions">
               <button class="btn primary" id="ovPlay" type="button"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg> Play</button>
+              <button class="btn glass" id="ovTrailer" type="button" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5.5 3.5-5.5 3.5z" /></svg> Trailer</button>
             </div>
             <h4>Overview</h4>
             <p class="ov-plot" id="ovPlot"></p>
@@ -118,6 +130,16 @@
           </div>
         </div>
       </div>
+      <section class="ep-block" id="ovEpisodes" hidden>
+        <div class="ep-head">
+          <h2>Episodes</h2>
+          <div class="season-tabs" id="ovSeasons" role="tablist" aria-label="Seasons"></div>
+          <label class="ep-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="ovEpFind" type="search" placeholder="Find an episode or s2e5" autocomplete="off" spellcheck="false" aria-label="Find an episode" /></label>
+        </div>
+        <div class="ep-grid" id="ovEpList"></div>
+      </section>
+
       <section class="rail-block" id="ovSeriesBlock" hidden>
         <div class="rail-head"><h2>In this series</h2></div>
         <div class="rail-wrap">

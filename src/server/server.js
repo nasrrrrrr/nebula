@@ -16,11 +16,12 @@ const STATIC = {
   '/player.html': [ONLINE_DIR, 'player.html', 'text/html; charset=utf-8'],
   '/player.css': [ONLINE_DIR, 'player.css', 'text/css; charset=utf-8'],
   '/revamp.css': [ONLINE_DIR, 'revamp.css', 'text/css; charset=utf-8'],
+  '/features.css': [ONLINE_DIR, 'features.css', 'text/css; charset=utf-8'],
   '/player.js': [ONLINE_DIR, 'player.js', 'text/javascript; charset=utf-8'],
   '/core.js': [ONLINE_DIR, 'core.js', 'text/javascript; charset=utf-8'],
   '/logo.svg': [ASSET_DIR, 'logo.svg', 'image/svg+xml']
 };
-const API = /^\/(play|availability|latest|ids|catalog|search|config|ai)(\/|$)/;
+const API = /^\/(play|availability|latest|ids|catalog|search|config|ai|discover)(\/|$)/;
 
 // The player frames https embeds (VidSrc mirrors, custom domains, 2Embed) and
 // pre-checks custom subtitle URLs from the browser, so frame/connect allow https:.

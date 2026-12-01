@@ -40,6 +40,7 @@ jobs:
         run: node scripts/build.js ${{ matrix.platform }}
         env:
           NEBULA_UPDATE_GITHUB: ${{ github.repository }}
+          NEBULA_TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 

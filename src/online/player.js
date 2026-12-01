@@ -274,6 +274,69 @@
     return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
+  /* One title, one card: lists never show the same film twice. */
+  const itemKey = (x) => `${mediaOf(x)}:${x.tmdb_id || x.imdb_id || x.id || `${titleOf(x).toLowerCase()}|${yearOf(x)}`}`;
+  function unique(list, seen = new Set()) {
+    const out = [];
+    for (const x of list || []) {
+      if (!x) continue;
+      const k = itemKey(x);
+      const alt = `${mediaOf(x)}:${titleOf(x).toLowerCase()}|${yearOf(x)}`;
+      if (seen.has(k) || seen.has(alt)) continue;
+      seen.add(k);
+      seen.add(alt);
+      out.push(x);
+    }
+    return out;
+  }
+
+  /* Kids profiles get their own catalogue: family, animation and kids titles
+   * only, never horror, thrillers, crime or war. Titles without genres are
+   * left out rather than guessed. */
+  const KIDS = query.get('kids') === '1';
+  const KIDS_YES = /animation|family|kids/i;
+  const KIDS_NO = /horror|thriller|crime|\bwar\b/i;
+  function kidsSafe(x) {
+    const genres = (x?.genres || []).map((g) => (typeof g === 'string' ? g : g?.name || '')).join(', ');
+    return Boolean(genres) && KIDS_YES.test(genres) && !KIDS_NO.test(genres);
+  }
+  const forProfile = (list) => (KIDS ? (list || []).filter(kidsSafe) : list || []);
+
+  /* My list: titles saved from a title page or the billboard. */
+  const myList = () => store.json('vidsrc.list', []);
+  // The same title can arrive with an IMDb ID, a TMDB ID or both.
+  const idsOf = (x) => [x?.imdb_id, x?.tmdb_id && String(x.tmdb_id), x?.id && String(x.id)].filter(Boolean);
+  const sameTitle = (a, b) => mediaOf(a) === mediaOf(b) && idsOf(a).some((id) => idsOf(b).includes(id));
+  const inMyList = (x) => myList().some((y) => sameTitle(y, x));
+  function toggleMyList(x) {
+    if (!x) return false;
+    const list = myList().filter((y) => !sameTitle(y, x));
+    const adding = list.length === myList().length;
+    if (adding) {
+      list.unshift({
+        id: x.imdb_id || String(x.tmdb_id || x.id), media: mediaOf(x), type: mediaOf(x), imdb_id: x.imdb_id || null, tmdb_id: x.tmdb_id || null,
+        title: titleOf(x), poster: x.poster || null, backdrops: x.backdrops?.slice(0, 1) || [], year: yearOf(x), genres: x.genres || [], at: Date.now()
+      });
+    }
+    store.set('vidsrc.list', JSON.stringify(list.slice(0, 300)));
+    sfx(adding ? 'select' : 'tick');
+    toast(adding ? `Added ${titleOf(x)} to My list` : `Removed ${titleOf(x)} from My list`);
+    paintListButtons();
+    return adding;
+  }
+  const LIST_ICON = (on) => on ? '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>';
+  function paintListButtons() {
+    const set = (btn, item) => {
+      if (!btn) return;
+      const on = Boolean(item) && inMyList(item);
+      btn.classList.toggle('on', on);
+      btn.innerHTML = `${LIST_ICON(on)}${on ? 'In My list' : 'My list'}`;
+      btn.setAttribute('aria-pressed', String(on));
+    };
+    set($('ovList'), S.overviewItem);
+    set($('heroList'), S.heroItems?.[S.heroIndex]);
+  }
+
   function cardHtml(item, i = 0, { wide = false } = {}) {
     const k = `k${++regSeq}`;
     registry.set(k, item);
@@ -320,7 +383,7 @@
       <div class="rail-head"><h2>${esc(title)}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>
       <div class="rail-wrap">
         <button class="rail-arrow prev" type="button" aria-label="Scroll left">${CHEVRON('prev')}</button>
-        <div class="rail ${cw ? 'cw-rail' : ''}">${items.map((x, i) => (cw ? cwHtml(x, i) : cardHtml(x, i, { wide }))).join('')}</div>
+        <div class="rail ${cw ? 'cw-rail' : ''}">${unique(items).map((x, i) => (cw ? cwHtml(x, i) : cardHtml(x, i, { wide }))).join('')}</div>
         <button class="rail-arrow next" type="button" aria-label="Scroll right">${CHEVRON('next')}</button>
       </div></section>`;
   }
@@ -350,12 +413,25 @@
     ['Fresh releases', 'movie', 'sort=new']
   ];
 
+  const KIDS_SHELVES = [
+    ['Animated adventures', 'movie', 'kids=1&genre=animation'],
+    ['Cartoons and kids shows', 'tv', 'kids=1'],
+    ['Family movie night', 'movie', 'kids=1&genre=family'],
+    ['Disney+ for kids', 'tv', 'kids=1&service=disney'],
+    ['Funny films', 'movie', 'kids=1&genre=comedy'],
+    ['Magic and fantasy', 'movie', 'kids=1&genre=fantasy'],
+    ['Netflix for kids', 'tv', 'kids=1&service=netflix'],
+    ['Big adventures', 'movie', 'kids=1&genre=adventure'],
+    ['Top rated for kids', 'movie', 'kids=1&sort=top'],
+    ['New for kids', 'movie', 'kids=1&sort=new']
+  ];
+  const shelves = () => (KIDS ? KIDS_SHELVES : HOME_SHELVES);
   let shelfObserver = null;
   function mountShelves(serial) {
     shelfObserver?.disconnect();
     const holder = document.createElement('div');
     holder.className = 'shelves';
-    holder.innerHTML = HOME_SHELVES.map(([title, media, q], i) => `<section class="rail-block shelf" data-shelf="${i}">
+    holder.innerHTML = shelves().map(([title, media, q], i) => `<section class="rail-block shelf" data-shelf="${i}">
       <div class="rail-head"><h2>${esc(title)}</h2></div>${skeletons(8)}</section>`).join('');
     $('rails').append(holder);
     shelfObserver = new IntersectionObserver((entries) => {
@@ -363,11 +439,12 @@
         if (!entry.isIntersecting) continue;
         const block = entry.target;
         shelfObserver.unobserve(block);
-        const [title, media, q] = HOME_SHELVES[Number(block.dataset.shelf)];
+        const [title, media, q] = shelves()[Number(block.dataset.shelf)];
         api(`/discover/${media}?${q}`).then((data) => {
           if (serial !== S.catalogSerial || !block.isConnected) return;
-          const items = (data.results || []).filter((x) => x.poster).slice(0, 20);
-          if (!items.length) return block.remove();
+          // Rows further down skip titles already shown above.
+          const items = unique(forProfile((data.results || []).filter((x) => x.poster)), S.homeSeen).slice(0, 20);
+          if (items.length < 5) return block.remove();
           block.outerHTML = railHtml(title, items);
           syncRails($('rails'));
         }).catch(() => block.remove());
@@ -379,9 +456,23 @@
   function syncRails(root = document) {
     root.querySelectorAll('.rail-wrap').forEach((wrap) => {
       const rail = wrap.querySelector('.rail');
+      const block = wrap.closest('.rail-block');
+      // The arrows sit beside the row title, clear of the posters.
+      const head = block?.querySelector('.rail-head');
+      if (head && wrap.querySelector('.rail-arrow')) {
+        const nav = document.createElement('span');
+        nav.className = 'rail-nav';
+        nav.append(...wrap.querySelectorAll('.rail-arrow'));
+        nav.querySelectorAll('.rail-arrow').forEach((b) => { b.innerHTML = CHEVRON(b.classList.contains('next') ? 'next' : 'prev'); });
+        head.append(nav);
+      }
       const update = () => {
-        wrap.classList.toggle('at-start', rail.scrollLeft < 8);
-        wrap.classList.toggle('at-end', rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 8);
+        const start = rail.scrollLeft < 8;
+        const end = rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 8;
+        wrap.classList.toggle('at-start', start);
+        wrap.classList.toggle('at-end', end);
+        block?.classList.toggle('at-start', start);
+        block?.classList.toggle('at-end', end);
       };
       if (!rail.dataset.bound) {
         rail.dataset.bound = '1';
@@ -394,7 +485,7 @@
   document.addEventListener('click', (event) => {
     const arrow = event.target.closest('.rail-arrow');
     if (arrow) {
-      const rail = arrow.parentElement.querySelector('.rail');
+      const rail = arrow.closest('.rail-block')?.querySelector('.rail') || arrow.parentElement.querySelector('.rail');
       rail.scrollBy({ left: (arrow.classList.contains('next') ? 1 : -1) * rail.clientWidth * 0.85, behavior: 'smooth' });
       return;
     }
@@ -476,13 +567,13 @@
       let items = [];
       let pages = 1;
       if (tab === 'continue') {
-        items = store.json(C.KEYS.recent, []);
+        items = myList();
       } else if (tab === 'upcoming') {
         const data = await api('/catalog/upcoming/movie');
         items = (data.results || []).map((x) => ({ ...x, media: 'movie', soon: true }));
-      } else if (S.genre) {
-        // Movies / Series by genre (TMDB discover).
-        const data = await api(`/discover/${tab}?${new URLSearchParams({ genre: S.genre, page })}`);
+      } else if (S.genre || KIDS) {
+        // Movies / Series by genre (TMDB discover); kids always browse their own catalogue.
+        const data = await api(`/discover/${tab}?${new URLSearchParams({ ...(S.genre ? { genre: S.genre } : {}), ...(KIDS ? { kids: '1' } : {}), page })}`);
         items = (data.results || []).map((x) => ({ ...x, media: tab }));
         pages = data.total_pages || 1;
       } else {
@@ -492,6 +583,9 @@
       }
       if (serial !== S.catalogSerial) return;
       items = items.filter((x) => x && (x.imdb_id || x.tmdb_id) && x.adult !== true);
+      if (tab !== 'continue') items = forProfile(items);
+      if (!append) S.gridSeen = new Set();
+      items = unique(items, S.gridSeen || (S.gridSeen = new Set()));
       S.page = page;
       S.pages = Number(pages) || 1;
       $('gridHead').hidden = false;
@@ -504,7 +598,7 @@
       $('more').hidden = tab === 'continue' || page >= S.pages;
       if (!append && (tab === 'movie' || tab === 'tv')) setHero(items.slice(0, 6));
       else if (!append) $('hero').hidden = true;
-      if (!items.length) $('catalogStatus').textContent = tab === 'continue' ? 'Nothing in progress yet. Titles you start appear here.' : 'No titles found.';
+      if (!items.length) $('catalogStatus').textContent = tab === 'continue' ? 'Your list is empty. Open a title and choose My list to save it here.' : 'No titles found.';
     } catch (error) {
       if (serial !== S.catalogSerial) return;
       $('rails').innerHTML = '';
@@ -520,26 +614,38 @@
       api('/catalog/upcoming/movie').catch(() => ({ results: [] }))
     ]);
     if (serial !== S.catalogSerial) return;
-    const m = (movies.results || []).filter((x) => x.poster).map((x) => ({ ...x, media: 'movie' }));
-    const t = (shows.results || []).filter((x) => x.poster).map((x) => ({ ...x, media: 'tv' }));
-    const soon = (episodes.results || []).map((x) => ({ ...x, media: 'movie', soon: true }));
+    S.homeSeen = new Set();
+    let m = (movies.results || []).filter((x) => x.poster).map((x) => ({ ...x, media: 'movie' }));
+    let t = (shows.results || []).filter((x) => x.poster).map((x) => ({ ...x, media: 'tv' }));
+    let soon = (episodes.results || []).map((x) => ({ ...x, media: 'movie', soon: true }));
+    if (KIDS) {
+      // Kids: their own billboard and rows, nothing from the grown-up lists.
+      const [km, kt] = await Promise.all([api('/discover/movie?kids=1').catch(() => ({ results: [] })), api('/discover/tv?kids=1').catch(() => ({ results: [] }))]);
+      if (serial !== S.catalogSerial) return;
+      m = forProfile(km.results || []);
+      t = forProfile(kt.results || []);
+      soon = forProfile(soon);
+    }
+    // The profile's own titles in progress (a kid's list only holds what they could open).
     const recent = store.json(C.KEYS.recent, []).slice(0, 16);
-    setHero([...m.slice(0, 4), ...t.slice(0, 3)].filter((x) => x.backdrops?.length));
+    setHero(unique([...m.slice(0, 4), ...t.slice(0, 3)]).filter((x) => x.backdrops?.length));
+    const seen = S.homeSeen;
+    unique([...m.slice(0, 4), ...t.slice(0, 3)], new Set()).forEach((x) => seen.add(itemKey(x)));
     $('rails').innerHTML = [
-      railHtml('Continue watching', recent, { cw: true }),
-      railHtml('Trending movies', m),
-      railHtml('Trending shows', t),
-      railHtml('Coming soon', soon.slice(0, 20))
+      railHtml('Continue watching', unique(recent), { cw: true }),
+      railHtml(KIDS ? 'Favourite films' : 'Trending movies', unique(m, seen)),
+      railHtml(KIDS ? 'Shows to watch' : 'Trending shows', unique(t, seen)),
+      KIDS ? '' : railHtml('Coming soon', unique(soon, seen).slice(0, 20))
     ].join('');
     syncRails($('rails'));
     mountShelves(serial);
-    // Because you watched: the most recent title seeds an AI row.
-    const seed = recent[0];
+    // Because you watched: only a film you watched at least 80% of.
+    const seed = store.json(C.KEYS.recent, []).find((x) => mediaOf(x) === 'movie' && x.duration > 0 && x.progress / x.duration >= 0.8);
     if (seed) {
       const sid = seed.imdb_id || seed.tmdb_id || seed.id;
       api(`/ai/similar/${seed.type === 'tv' ? 'tv' : 'movie'}/${encodeURIComponent(sid)}`).then((data) => {
         if (serial !== S.catalogSerial || !data.results?.length) return;
-        const html = railHtml(`Because you watched ${seed.title}`, data.results.slice(0, 16), { note: ['claude', 'groq'].includes(data.source) ? 'Picked by AI' : 'Matched by plot and mood' });
+        const html = railHtml(`Because you watched ${seed.title}`, unique(forProfile(data.results), S.homeSeen).slice(0, 16), { note: ['claude', 'groq'].includes(data.source) ? 'Picked by AI' : 'Matched by plot and mood' });
         const first = $('rails').querySelector('.rail-block');
         if (first) first.insertAdjacentHTML('afterend', html);
         else $('rails').insertAdjacentHTML('afterbegin', html);
@@ -661,6 +767,7 @@
     $('heroPlot').textContent = item.plot || item.overview || '';
     $('heroDots').querySelectorAll('button').forEach((b, n) => b.classList.toggle('active', n === S.heroIndex));
     $('heroTrailer').hidden = false;
+    paintListButtons();
   }
 
   // Prev / next on the billboard; the timer restarts so a slide is never cut short.
@@ -762,7 +869,8 @@
   function grid(items, label, icon = 'trend') {
     $('searchLabel').querySelector('span').textContent = label;
     $('searchLabel').dataset.icon = icon;
-    $('searchGrid').innerHTML = items.length ? items.map((x, i) => cardHtml(x, i)).join('') : '<p class="status">Nothing matched. Try other words.</p>';
+    const list = unique(forProfile(items));
+    $('searchGrid').innerHTML = list.length ? list.map((x, i) => cardHtml(x, i)).join('') : `<p class="status">${KIDS ? 'Nothing for kids matched. Try another word.' : 'Nothing matched. Try other words.'}</p>`;
   }
 
   async function showTrendingGrid() {
@@ -815,7 +923,7 @@
   async function browseGenre(serial) {
     const medias = SEARCH.kind === 'all' ? ['movie', 'tv'] : [SEARCH.kind];
     $('searchGrid').innerHTML = Array.from({ length: 12 }, (_, i) => `<div class="card skel" style="--i:${i}"><div class="art"></div><strong></strong><small></small></div>`).join('');
-    const pages = await Promise.all(medias.flatMap((m) => [1, 2].map((p) => api(`/discover/${m}?genre=${SEARCH.genre}&page=${p}`).catch(() => ({ results: [] })))));
+    const pages = await Promise.all(medias.flatMap((m) => [1, 2].map((p) => api(`/discover/${m}?genre=${SEARCH.genre}&page=${p}${KIDS ? '&kids=1' : ''}`).catch(() => ({ results: [] })))));
     if (serial !== SEARCH.serial) return;
     const lists = pages.map((d) => d.results || []);
     const mixed = [];
@@ -843,10 +951,12 @@
       if (serial !== SEARCH.serial) return;
       return grid(byKind(byGenre((data.results || []).filter((x) => x.poster))), `Picks for “${q}”`, 'spark');
     }
-    const [m, t] = await Promise.all([
-      api(`/catalog/search/movie?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] })),
-      api(`/catalog/search/tv?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] }))
-    ]);
+    const [m, t] = await Promise.all(KIDS
+      ? ['movie', 'tv'].map((media) => api(`/discover/search/${media}?${new URLSearchParams({ q })}`).catch(() => ({ results: [] })))
+      : [
+        api(`/catalog/search/movie?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] })),
+        api(`/catalog/search/tv?${new URLSearchParams({ q, page: 1 })}`).catch(() => ({ results: [] }))
+      ]);
     if (serial !== SEARCH.serial) return;
     const items = [...(m.results || []).map((x) => ({ ...x, media: 'movie' })), ...(t.results || []).map((x) => ({ ...x, media: 'tv' }))]
       .filter((x) => x.poster && x.adult !== true)
@@ -900,6 +1010,7 @@
     if (!C.idKind(id)) return toast('This title has no ID to look up.', 'bad');
     S.overviewItem = { ...item, media, id };
     const serial = ++S.overviewSerial;
+    paintListButtons();
     showView('overview');
     paintOverview(S.overviewItem);
     $('ovSeries').innerHTML = '';
@@ -912,6 +1023,11 @@
       S.overviewItem = { ...S.overviewItem, ...meta, backdrops: meta.backdrops?.length ? meta.backdrops : S.overviewItem.backdrops, media, id };
       paintOverview(S.overviewItem);
     }
+    if (KIDS && meta && !kidsSafe(meta)) {
+      S.overviewItem = null;
+      showView('browse');
+      return toast('That title is not available on a kids profile.', 'info');
+    }
     const key = media === 'movie' ? C.progressKey(meta?.imdb_id || id) : null;
     const last = media === 'tv' ? store.json(`last_${id}`, null) : null;
     const saved = key ? Number(store.get(key, '0')) || 0 : 0;
@@ -922,7 +1038,7 @@
     if (media === 'movie') {
       api(`/ai/franchise/movie/${encodeURIComponent(id)}`).then((data) => {
         if (serial !== S.overviewSerial) return;
-        const parts = (data.results || []).map((x) => ({ ...x, media: 'movie', current: String(x.tmdb_id) === String(meta?.tmdb_id) || x.imdb_id === meta?.imdb_id }));
+        const parts = forProfile(unique(data.results)).map((x) => ({ ...x, media: 'movie', current: String(x.tmdb_id) === String(meta?.tmdb_id) || x.imdb_id === meta?.imdb_id }));
         if (parts.length < 2) return;
         $('ovSeriesBlock').hidden = false;
         $('ovSeriesBlock').querySelector('h2').textContent = data.key ? `The ${data.key} collection` : 'In this series';
@@ -934,7 +1050,7 @@
     api(`/ai/similar/${media}/${encodeURIComponent(id)}`).then((data) => {
       if (serial !== S.overviewSerial) return;
       $('ovLikeNote').textContent = ['claude', 'groq'].includes(data.source) ? 'Picked by AI' : 'Matched by plot and mood';
-      $('ovLike').innerHTML = (data.results || []).map((x, i) => cardHtml(x, i)).join('') || '<p class="status">No recommendations yet.</p>';
+      $('ovLike').innerHTML = unique(forProfile(data.results), new Set([itemKey(S.overviewItem)])).map((x, i) => cardHtml(x, i)).join('') || '<p class="status">No recommendations yet.</p>';
       syncRails($('overview'));
     }).catch(() => { $('ovLikeBlock').hidden = true; });
   }
@@ -967,6 +1083,8 @@
 
   $('ovPlay').onclick = () => openItem(S.overviewItem);
   $('ovTrailer').onclick = () => playTrailer(S.overviewItem);
+  $('ovList').onclick = () => toggleMyList(S.overviewItem);
+  $('heroList').onclick = () => toggleMyList(S.heroItems[S.heroIndex]);
 
   /* Episodes on the title page: pick a season, scan the stills, or type a
    * number / name / "s2e5" to jump straight to an episode. */
@@ -1071,7 +1189,7 @@
     if (document.body.classList.contains('theater') === on) return;
     document.body.classList.toggle('theater', on);
     if (window.parent !== window) window.parent.postMessage({ type: 'online-cinema', on }, '*');
-    if (on) peekChrome();
+    if (on) { peekChrome(); $('wake').classList.remove('away'); }
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   let peekTimer = 0;
@@ -1084,8 +1202,48 @@
   document.addEventListener('fullscreenchange', () => document.body.classList.toggle('full', Boolean(document.fullscreenElement)));
   const wantsFullscreen = () => query.get('fullscreen') !== '0';
 
+  /* Mouse moves over the video go to CineSrc, not to us. An invisible layer
+   * over the video catches the first move, shows the bar, then steps aside so
+   * clicks reach CineSrc's own controls; it comes back after a few seconds. */
+  let wakeTimer = 0;
+  function wake() {
+    peekChrome();
+    const layer = $('wake');
+    layer.classList.add('away');
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(() => layer.classList.remove('away'), 2600);
+  }
+  $('wake').addEventListener('pointermove', wake, { passive: true });
+  $('wake').addEventListener('pointerdown', (e) => {
+    // A click that lands on the layer still plays / pauses, like on the video.
+    e.preventDefault();
+    wake();
+    send(S.playing ? 'pause' : 'play');
+  });
+
+  function paintScreenMode() {
+    const full = Boolean(document.fullscreenElement);
+    const b = $('screenMode');
+    b.title = full ? 'Watch in the window (Esc)' : 'Full screen (F)';
+    b.setAttribute('aria-label', b.title);
+    b.innerHTML = full
+      ? '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg><span>Window</span>'
+      : '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg><span>Full screen</span>';
+  }
+  function toggleScreenMode() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+  $('screenMode').onclick = () => { sfx('tick'); toggleScreenMode(); };
+  document.addEventListener('fullscreenchange', paintScreenMode);
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.altKey && document.body.classList.contains('theater') && !e.target.closest?.('input, textarea')) toggleScreenMode();
+  });
+  paintScreenMode();
+
   async function openTitle({ type, id, season = null, episode = null }) {
     if (!C.idKind(id)) return toast('Use an IMDb ID (tt…) or a numeric TMDB ID.', 'bad');
+    if (KIDS && S.overviewItem && !kidsSafe(S.overviewItem)) return toast('That title is not available on a kids profile.', 'info');
     // Only a click may go full screen (not a title restored at start-up).
     if (wantsFullscreen() && navigator.userActivation?.isActive && !document.fullscreenElement) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -1798,6 +1956,10 @@
 
   async function boot() {
     if (query.get('embedded') === '1') document.body.classList.add('embedded');
+    if (KIDS) {
+      document.body.classList.add('kids');
+      document.querySelector('#tabs [data-tab="upcoming"]')?.remove();
+    }
     applyAccent();
     applyNebulaPrefs();
     try {

@@ -151,7 +151,7 @@ const intro = { done: false, started: performance.now(), skip: null };
       if (state.prefs.introSound !== false) sound.play('intro', { force: true });
       return;
     }
-    if (Date.now() - start < 1200) requestAnimationFrame(waitState);
+    if (Date.now() - start < 1500) setTimeout(waitState, 30);
   })();
   setTimeout(() => splash.classList.add('slow'), 4500);
 })();
@@ -367,9 +367,107 @@ const renderBeforeExtras = render;
 render = function renderWithExtras() {
   renderBeforeExtras();
   try {
+    document.body.classList.toggle('kids-profile', Boolean(activeProfile()?.kids));
     if (ui.view === 'settings' && !ui.query.trim()) tabbedSettings();
     if (ui.view === 'history' && !ui.query.trim()) historyPage();
   } catch (error) {
     console.error('Nebula extras', error);
   }
+};
+
+/* ===================================================== profile photo crop
+ * Pick which part of a picture becomes the profile picture: drag to move,
+ * slider or wheel to zoom, inside a round preview. */
+
+const CROP = 260;
+
+handleProfilePhoto = async function handleProfilePhotoWithCrop(file) {
+  if (!file || !/^image\//.test(file.type) || !ui.editingProfile) return;
+  const url = URL.createObjectURL(file);
+  const image = await new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  if (!image) return toast('That picture could not be opened', 'bad');
+  openCrop(image, () => URL.revokeObjectURL(url));
+};
+
+function openCrop(image, done) {
+  let dialog = document.getElementById('crop-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'crop-dialog';
+    dialog.className = 'workspace-dialog crop-dialog';
+    document.body.append(dialog);
+  }
+  const base = CROP / Math.min(image.naturalWidth, image.naturalHeight);
+  const view = { zoom: 1, x: 0, y: 0 };
+  dialog.innerHTML = `
+    <header class="dialog-head"><h2>Choose your picture</h2></header>
+    <p class="crop-hint">Drag the photo to choose what shows. Zoom to fit.</p>
+    <div class="crop-stage"><img class="crop-img" src="${esc(image.src)}" alt="" draggable="false" /><div class="crop-ring"></div></div>
+    <label class="crop-zoom">${icon('search', 14)}<input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom" /></label>
+    <div class="crop-actions"><button class="btn ghost" data-crop="cancel">Cancel</button><button class="btn primary" data-crop="use">Use this picture</button></div>`;
+  hydrateIcons(dialog);
+  const img = dialog.querySelector('.crop-img');
+  const slider = dialog.querySelector('input[type=range]');
+  img.style.width = `${image.naturalWidth}px`;
+  img.style.height = `${image.naturalHeight}px`;
+
+  const clamp = () => {
+    const s = base * view.zoom;
+    const mx = Math.max(0, (image.naturalWidth * s) / 2 - CROP / 2);
+    const my = Math.max(0, (image.naturalHeight * s) / 2 - CROP / 2);
+    view.x = Math.min(mx, Math.max(-mx, view.x));
+    view.y = Math.min(my, Math.max(-my, view.y));
+  };
+  const paint = () => {
+    clamp();
+    img.style.transform = `translate(-50%, -50%) translate(${view.x}px, ${view.y}px) scale(${base * view.zoom})`;
+  };
+  const stage = dialog.querySelector('.crop-stage');
+  let drag = null;
+  stage.onpointerdown = (e) => { drag = { x: e.clientX - view.x, y: e.clientY - view.y }; stage.setPointerCapture(e.pointerId); stage.classList.add('grabbing'); };
+  stage.onpointermove = (e) => { if (!drag) return; view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; paint(); };
+  stage.onpointerup = () => { drag = null; stage.classList.remove('grabbing'); };
+  stage.onwheel = (e) => { e.preventDefault(); view.zoom = Math.min(4, Math.max(1, view.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); slider.value = view.zoom; paint(); };
+  slider.oninput = () => { view.zoom = Number(slider.value); paint(); };
+  dialog.onclick = (e) => {
+    const b = e.target.closest('[data-crop]');
+    if (!b) return;
+    if (b.dataset.crop === 'use') {
+      const s = base * view.zoom;
+      const size = CROP / s;
+      const cx = image.naturalWidth / 2 - view.x / s;
+      const cy = image.naturalHeight / 2 - view.y / s;
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      canvas.getContext('2d').drawImage(image, cx - size / 2, cy - size / 2, size, size, 0, 0, 256, 256);
+      ui.editingProfile.photo = canvas.toDataURL('image/jpeg', 0.86);
+      renderProfileEditor();
+    }
+    dialog.close();
+    done?.();
+  };
+  paint();
+  dialog.showModal();
+}
+
+/* ======================================================= profile switches */
+
+// The Watch screen belongs to a profile: reopen it as the new one (kids get
+// their own catalogue), and tint Nebula for kids profiles.
+const switchProfileBase = switchProfile;
+switchProfile = async function switchProfileAndWatch(id) {
+  const before = state.activeProfileId;
+  const result = await switchProfileBase(id);
+  if (state.activeProfileId !== before) {
+    const wasOpen = !document.getElementById('online').hidden;
+    closeOnline();
+    if (wasOpen || state.prefs.startInWatch !== false) setTimeout(() => openOnline(), 380);
+  }
+  return result;
 };

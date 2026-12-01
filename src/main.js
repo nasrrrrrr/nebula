@@ -82,10 +82,17 @@ const DEFAULT_STATE = {
   activeProfileId: null
 };
 
+// Release builds carry a TMDB key (scripts/build.js, from a GitHub secret), so
+// nobody has to make their own. A key set in Settings still wins.
+const BUILT_IN_TMDB_KEY = (() => {
+  try { return String(require('./build-config.json').tmdbKey || '').trim(); } catch { return ''; }
+})();
+
 const statePath = () => path.join(app.getPath('userData'), 'nebula.json');
 
 function normalizeState(raw) {
   const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  base.prefs.tmdbKey = BUILT_IN_TMDB_KEY;
   if (!raw || typeof raw !== 'object') return base;
 
   const snapshots = raw.snapshots && typeof raw.snapshots === 'object' ? raw.snapshots : {};
@@ -123,7 +130,7 @@ function normalizeState(raw) {
   return {
     ...base,
     ...raw,
-    prefs: { ...base.prefs, ...(raw.prefs || {}) },
+    prefs: { ...base.prefs, ...(raw.prefs || {}), tmdbKey: String(raw.prefs?.tmdbKey || '').trim() || BUILT_IN_TMDB_KEY },
     watchlist: cleanStrings(raw.watchlist),
     snapshots,
     progress,

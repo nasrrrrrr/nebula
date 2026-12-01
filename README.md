@@ -69,6 +69,10 @@ GitHub Actions (`.github/workflows/release.yml`) builds Windows, macOS and Linux
 
 Builds use the GitHub repo in `package.json` (`repository`) as the update feed. Set `NEBULA_UPDATE_GITHUB=owner/repo` or `NEBULA_UPDATE_URL=https://...` to point a build elsewhere, or `NEBULA_UPDATE_GITHUB=none` to build without updates.
 
+## Credits
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Film and series data and images come from [TMDB](https://www.themoviedb.org/).
+
 ## Featured artwork
 
 The bundled `assets/kestrel-bay.jpg` backdrop was made with the built-in image generator.

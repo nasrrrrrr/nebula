@@ -1,6 +1,18 @@
 'use strict';
 
 const releases = {
+  '2.7.0': [
+    'Kids profiles get their own Watch screen: brighter, rounder, with only family, animation and kids titles. Grown-up films do not show up, not even in search.',
+    'Choose which part of a photo becomes your profile picture: drag and zoom in a round preview.',
+    'My list is back: save films and series from the title page or the billboard.',
+    'The same title never shows twice, in a row, a grid or across Home.',
+    'Watching: the video fills the window exactly, CineSrc handles quality and subtitles, and the Back bar appears when you move the mouse.',
+    'A Full screen / Window button while watching (or press F).',
+    'Row arrows sit next to the row title, and posters no longer glow under the pointer.',
+    'Because you watched only uses films you watched at least 80% of.',
+    'TMDB is built in, so nothing needs setting up.',
+    'Nebula no longer waits on the loading screen when it starts behind another window.'
+  ],
   '2.6.0': [
     'A Netflix-style intro with sound when Nebula opens, and soft sounds as you move around (Settings → Playback → Sound and motion).',
     'Press Play and the film goes full screen. Press Esc to keep watching in the window, with the sidebar out of the way.',

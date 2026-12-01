@@ -64,27 +64,7 @@ render = function renderWithPolish() {
 /* ------------------------------------------------ pointer effects */
 
 function bindPointerFx() {
-  document.addEventListener('pointermove', (event) => {
-    if (!motionOk()) return;
-    const tile = event.target.closest?.('.tile');
-    if (!tile) return;
-    const poster = tile.querySelector('.poster');
-    if (!poster) return;
-    const r = poster.getBoundingClientRect();
-    const x = (event.clientX - r.left) / r.width;
-    const y = (event.clientY - r.top) / r.height;
-    poster.style.setProperty('--mx', `${x * 100}%`);
-    poster.style.setProperty('--my', `${y * 100}%`);
-    poster.style.setProperty('--rx', `${(0.5 - y) * 7}deg`);
-    poster.style.setProperty('--ry', `${(x - 0.5) * 9}deg`);
-  }, { passive: true });
-  document.addEventListener('pointerout', (event) => {
-    const tile = event.target.closest?.('.tile');
-    if (!tile || tile.contains(event.relatedTarget)) return;
-    const poster = tile.querySelector('.poster');
-    poster?.style.setProperty('--rx', '0deg');
-    poster?.style.setProperty('--ry', '0deg');
-  });
+  // Cards lift on hover in CSS; nothing tilts or glows after the pointer.
   document.addEventListener('pointerdown', (event) => {
     if (!motionOk()) return;
     const button = event.target.closest?.('.btn, .nav-item, .command-result');
@@ -140,6 +120,7 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   url.searchParams.set('provider', ['cinesrc', 'vidsrc', '2embed'].includes(prefs.onlineProvider) ? prefs.onlineProvider : 'cinesrc');
   url.searchParams.set('pv', String(prefs.onlinePrefsAt || 0));
   url.searchParams.set('fullscreen', prefs.playFullscreen === false ? '0' : '1');
+  if (activeProfile()?.kids) url.searchParams.set('kids', '1');
   if (id) {
     url.searchParams.set('id', id);
     url.searchParams.set('type', type === 'tv' ? 'tv' : 'movie');
@@ -514,9 +495,11 @@ function bootPolish() {
   }, 450);
   // app.js boot() renders once state loads; wait for the first page.
   const started = Date.now();
+  // Timers, not animation frames: Windows pauses frames for a window behind
+  // others, which kept the splash up until the safety timeout.
   const wait = () => {
     if (document.querySelector('#view .page') || Date.now() - started > 6000) ready();
-    else requestAnimationFrame(wait);
+    else setTimeout(wait, 50);
   };
   wait();
 }

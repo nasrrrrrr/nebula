@@ -110,6 +110,16 @@ async function discover(media, query) {
     if (!id) return { enabled: true, results: [] };
     params.with_genres = id;
   }
+  if (query.get('kids') === '1') {
+    // Kids: animation, family or kids titles, rated for children, none of the grown-up genres.
+    const base = media === 'tv' ? '10762|16|10751' : '16|10751';
+    params.with_genres = params.with_genres ? `${params.with_genres},${base}` : base;
+    params.without_genres = media === 'tv' ? '80,10768,9648,10766,10767' : '27,53,80,10752';
+    if (media === 'movie') {
+      params.certification_country = 'US';
+      params['certification.lte'] = 'PG';
+    }
+  }
   const service = SERVICES[query.get('service')];
   if (query.get('service')) {
     if (!service) return { enabled: true, results: [] };
@@ -153,6 +163,14 @@ async function route(path, query) {
   }
   if (path === '/discover/genres') {
     return { genres: Object.entries(GENRES).map(([slug, [label, movie, tv]]) => ({ slug, label, movie: Boolean(movie), tv: Boolean(tv) })) };
+  }
+  const found = /^\/discover\/search\/(movie|tv)$/.exec(path);
+  if (found) {
+    // Title search with genres attached (the kids search filters on them).
+    const q = String(query.get('q') || '').trim().slice(0, 120);
+    if (!q || !tmdb) return { enabled: Boolean(tmdb), results: [] };
+    const result = await tmdb(`/search/${found[1]}`, { query: q, include_adult: 'false' });
+    return { enabled: result.ok, results: result.ok ? (result.data.results || []).map((x) => normalize(x, found[1])).filter(Boolean) : [] };
   }
   const match = /^\/discover\/(movie|tv)$/.exec(path);
   if (!match) return null;

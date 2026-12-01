@@ -161,3 +161,36 @@ body.theater .shell-win { background: rgba(0, 0, 0, 0.25); }
 
 /* Trailers open above the Watch screen (which sits at z-index 90). */
 body.shell .trailer { z-index: 94; }
+
+/* No spotlight following the pointer on posters. */
+.tile .poster::after { display: none; }
+
+/* Kids profiles: a brighter shell around the kids Watch screen. */
+body.kids-profile .shell-side { background: linear-gradient(180deg, #1c2270, #0b1030); border-right-color: rgba(255, 255, 255, 0.08); }
+body.kids-profile .m-pill { background: rgba(255, 210, 63, 0.9); }
+body.kids-profile .shell-side .shell-nav button.active { color: #1a1300; }
+
+/* ================================================== profile photo crop */
+.crop-dialog { width: min(420px, 92vw); padding: 22px; }
+.crop-dialog .dialog-head { margin-bottom: 4px; }
+.crop-hint { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+.crop-stage {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #000;
+  cursor: grab;
+  touch-action: none;
+}
+.crop-stage.grabbing { cursor: grabbing; }
+.crop-img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: center; user-select: none; pointer-events: none; }
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.85); pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; width: 260px; margin: 18px auto 0; color: var(--muted); }
+.crop-zoom input { flex: 1; accent-color: var(--accent); }
+.crop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* The launch screen sits above everything, the profile picker included. */
+.splash { z-index: 2147483000 !important; }

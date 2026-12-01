@@ -264,3 +264,94 @@ body.theater.peek .cinema-top, body.theater .cinema-top:hover, body.theater .cin
 /* Genre chips under Movies and Series. */
 .tab-genres { margin: -4px 0 18px; padding-left: 0; padding-right: 0; }
 .tab-genres button { height: 34px; padding: 0 16px; font-size: 13.5px; }
+
+/* ================================================================== 2.7 */
+
+/* Row arrows sit beside the title, not on the posters. */
+.rail-head { align-items: center; }
+.rail-nav { margin-left: auto; display: inline-flex; gap: 8px; }
+.rail-nav .rail-arrow {
+  position: static;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  opacity: 1;
+  transform: none;
+  border-radius: 50%;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-2);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition: background-color 0.2s, color 0.2s, opacity 0.25s, transform 0.4s var(--spring);
+}
+.rail-nav .rail-arrow svg { width: 17px; height: 17px; stroke-width: 2.4; }
+.rail-nav .rail-arrow:hover { background: #fff; color: #000; transform: scale(1.06) !important; }
+.rail-nav .rail-arrow:active { transform: scale(0.92) !important; }
+.rail-block.at-start .rail-nav .prev, .rail-block.at-end .rail-nav .next { opacity: 0.3; pointer-events: none; }
+.rail-block.at-start.at-end .rail-nav { display: none; }
+
+/* No glow following the pointer: posters lift, that's all. */
+.card .art::after { display: none; }
+
+/* CineSrc handles quality, subtitles and its own settings. */
+#qualityBtn, #ccBtn, #moreBtn { display: none !important; }
+.screen-mode { width: auto !important; padding: 0 14px; gap: 7px; display: inline-flex; align-items: center; border-radius: 999px !important; font-size: 13px; font-weight: 600; }
+.screen-mode svg { width: 17px; height: 17px; }
+
+/* The wake layer: catches the first mouse move over the video, then steps aside. */
+.wake { position: absolute; inset: 0; z-index: 2; cursor: default; }
+.wake.away { pointer-events: none; }
+body:not(.theater) .wake { display: none; }
+body.theater .cinema-top .back { width: 44px; height: 44px; background: rgba(0, 0, 0, 0.45); border-color: rgba(255, 255, 255, 0.2); backdrop-filter: blur(12px); }
+
+/* The video fills the window exactly, the controls included. */
+body.theater .cinema .stage iframe { width: 100%; height: 100%; }
+
+/* My list */
+.list-btn svg { width: 17px; height: 17px; }
+.list-btn.on { background: rgba(255, 255, 255, 0.92); color: #000; border-color: #fff; }
+
+/* ================================================================= kids
+ * A brighter, rounder room just for kids. */
+body.kids {
+  --bg: #0b1030;
+  --bg-2: #141a45;
+  --accent: #ffd23f;
+  --ink: #1a1300;
+  --amb: rgb(90, 110, 255);
+  background: radial-gradient(120% 80% at 50% -10%, #2a2f8f 0%, #0b1030 60%) fixed;
+}
+body.kids::before { background: radial-gradient(60% 50% at 85% 10%, rgba(255, 120, 200, 0.28), transparent 70%), radial-gradient(50% 50% at 10% 90%, rgba(80, 220, 255, 0.22), transparent 70%); }
+body.kids .bar .tabs { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); }
+body.kids .bar .tabs::before {
+  content: "Kids";
+  align-self: center;
+  margin: 0 6px 0 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd23f, #ff7ac8);
+  color: #1a1300;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+body.kids .tab-ink { background: rgba(255, 210, 63, 0.95); }
+body.kids .tabs button.active { color: #1a1300; text-shadow: none; }
+body.kids h1, body.kids h2, body.kids .rail-head h2 { font-weight: 800; letter-spacing: -0.01em; }
+body.kids .card .art { border-radius: 20px; border: 3px solid rgba(255, 255, 255, 0.12); }
+body.kids .card:hover .art { transform: translateY(-8px) rotate(-1.2deg) scale(1.04); border-color: #ffd23f; box-shadow: 0 24px 50px -20px rgba(255, 210, 63, 0.6); }
+body.kids .card strong { font-size: 14px; font-weight: 700; }
+body.kids .btn { border-radius: 999px; font-weight: 800; }
+body.kids .btn.primary { background: linear-gradient(135deg, #ffd23f, #ffb000); color: #1a1300; }
+body.kids .hero { border-radius: 0 0 36px 36px; }
+body.kids .season-tabs button.active, body.kids .genre-chips button.active, body.kids .kind-chips button.active { background: #ffd23f; color: #1a1300; border-color: #ffd23f; }
+
+/* Entrance animations leave nothing behind once they finish: a leftover
+ * transform or filter would make full-window layers (the video, the drawer,
+ * the overview backdrop) position against the view instead of the window. */
+.view { animation-fill-mode: backwards !important; }
+body.theater .cinema { animation-fill-mode: backwards; }
+body.theater #watch, body.theater .cinema, body.theater main { transform: none !important; filter: none !important; }
+body.theater { overflow: hidden; }
+body.theater .bar { display: none; }

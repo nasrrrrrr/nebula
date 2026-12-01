@@ -26,6 +26,8 @@ const releases = require('../src/releases');
 
 const { version } = pkg;
 const FEED_FILE = path.join(__dirname, '..', 'src', 'update-feed.json');
+// NEBULA_TMDB_KEY (a GitHub secret in CI) is baked into the build, never the source.
+const CONFIG_FILE = path.join(__dirname, '..', 'src', 'build-config.json');
 
 function repoFromPackage() {
   const url = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url || '';
@@ -78,10 +80,15 @@ async function main() {
     console.warn('! No update feed: this build will not check for updates.');
   }
 
+  const tmdbKey = process.env.NEBULA_TMDB_KEY?.trim();
+  if (tmdbKey) fs.writeFileSync(CONFIG_FILE, JSON.stringify({ tmdbKey }));
+  else console.warn('! No NEBULA_TMDB_KEY: users add their own TMDB key in Settings.');
+
   try {
     await build({ targets: PLATFORMS[platform](), publish: 'never', config });
   } finally {
     fs.rmSync(FEED_FILE, { force: true });
+    fs.rmSync(CONFIG_FILE, { force: true });
   }
 
   console.log(`\nBuilt Nebula ${version} for ${platform} in ${path.join('dist', version)}`);

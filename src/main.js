@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { Readable } = require('node:stream');
 const { registerUpdates } = require('./updates');
+const { registerDownloads } = require('./downloads');
 
 const MEDIA_SCHEME = 'nebula-media';
 const IS_DEV = process.env.NEBULA_DEV === '1';
@@ -178,6 +179,12 @@ async function walk(root, depth, out) {
   }
 }
 
+// Offline downloads live outside library folders; keep them across rescans.
+function keepOffline(state, files) {
+  const seen = new Set(files.map((f) => f.path.toLowerCase()));
+  return [...state.files.filter((f) => f.offline && !seen.has(f.path.toLowerCase()) && fs.existsSync(f.path)), ...files];
+}
+
 async function scanFolders(folders) {
   const found = [];
   for (const folder of folders) {
@@ -307,6 +314,36 @@ function createWindow() {
         })()`);
         console.log('ACCOUNT', accountFlow);
         await shot('4-account');
+        const offlineFlow = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.querySelectorAll('dialog[open]').forEach((d) => { d.dataset.locked = ''; d.close(); });
+          out.freeTabGone = !document.querySelector('.nav-item[data-view="free"]');
+          out.downloadsTab = Boolean(document.querySelector('.nav-item[data-view="downloads"]'));
+          setView('downloads');
+          await wait(400);
+          out.picks = document.querySelectorAll('.dl-pick').length;
+          handleAction({ dataset: { act: 'dl-add', id: 'free:his-girl-friday' } });
+          await wait(6000);
+          const row = offline.items.find((x) => x.id === 'free:his-girl-friday');
+          out.started = Boolean(row && (row.status === 'downloading' || row.status === 'done') && row.received > 0);
+          out.rowShown = Boolean(document.querySelector('[data-dl="free:his-girl-friday"]'));
+          await api.downloads.pause('free:his-girl-friday');
+          await wait(600);
+          out.paused = offline.items.find((x) => x.id === 'free:his-girl-friday')?.status === 'paused';
+          return JSON.stringify(out);
+        })()`);
+        console.log('OFFLINE', offlineFlow);
+        await shot('5-downloads');
+        await mainWindow.webContents.executeJavaScript(`api.downloads.remove('free:his-girl-friday'); setView('settings'); document.querySelector('.prefs-extra')?.scrollIntoView()`);
+        await wait(800);
+        await shot('6-preferences');
+        await mainWindow.webContents.executeJavaScript('setView("home")');
+        await wait(4000);
+        console.log('BECAUSE', await mainWindow.webContents.executeJavaScript('document.querySelectorAll(".because-rail .online-card").length'));
+        await mainWindow.webContents.executeJavaScript('document.querySelector(".because-rail")?.scrollIntoView({ block: "center" })');
+        await wait(800);
+        await shot('7-because');
         console.log('SHOTS_OK');
       } catch (error) {
         console.log('SHOTS_FAILED', error.message);
@@ -777,6 +814,14 @@ ipcMain.handle('online:url', async () => {
     vidsrc: cfg.enabled ? '1' : '0'
   });
 });
+// Catalog lookups for the renderer (e.g. "Because you watched" rows), without a network hop.
+const { handle: handleOnline } = require('./server/routes');
+ipcMain.handle('online:get', async (_event, route) => {
+  if (typeof route !== 'string' || !/^\/(catalog|availability)\/[\w/.?=&%-]+$/.test(route)) return { status: 400, body: { error: 'Bad route' } };
+  const result = await handleOnline(new URL(route, 'http://127.0.0.1'));
+  return { status: result.status, body: result.body };
+});
+
 ipcMain.handle('trailer:embed', async (_event, key) => {
   if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(key)) {
     return { ok: false };
@@ -804,7 +849,7 @@ ipcMain.handle('lib:add-folder', async () => {
 
   const next = readState();
   const folders = [...new Set([...next.folders, ...result.filePaths])];
-  const files = await scanFolders(folders);
+  const files = keepOffline(next, await scanFolders(folders));
   writeState({ ...next, folders, files });
   return { folders, files };
 });
@@ -812,7 +857,7 @@ ipcMain.handle('lib:add-folder', async () => {
 ipcMain.handle('lib:scan', async (_event, folders) => {
   const next = readState();
   const list = Array.isArray(folders) ? folders : next.folders;
-  const files = await scanFolders(list);
+  const files = keepOffline(next, await scanFolders(list));
   writeState({ ...next, folders: list, files });
   return { folders: list, files };
 });
@@ -885,6 +930,7 @@ if (!gotLock) {
     Menu.setApplicationMenu(null);
     registerMediaProtocol();
     registerUpdates(() => mainWindow, readState);
+    registerDownloads({ getWindow: () => mainWindow, readState, writeState });
     createWindow();
 
     app.on('activate', () => {

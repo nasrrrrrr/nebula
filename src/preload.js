@@ -23,6 +23,18 @@ contextBridge.exposeInMainWorld('nebula', {
   pathForFile: (file) => webUtils.getPathForFile(file),
 
   info: () => ipcRenderer.invoke('app:info'),
+  online: (path) => ipcRenderer.invoke('online:get', path),
+  downloads: {
+    list: () => ipcRenderer.invoke('dl:list'),
+    add: (item) => ipcRenderer.invoke('dl:add', item),
+    pause: (id) => ipcRenderer.invoke('dl:pause', id),
+    resume: (id) => ipcRenderer.invoke('dl:resume', id),
+    remove: (id, options) => ipcRenderer.invoke('dl:remove', id, options),
+    pickFolder: () => ipcRenderer.invoke('dl:pick-folder'),
+    openFolder: () => ipcRenderer.invoke('dl:open-folder'),
+    watched: (filePath) => ipcRenderer.invoke('dl:watched', filePath),
+    onChange: (callback) => { ipcRenderer.on('dl:changed', (_event, list) => callback(list)); }
+  },
   updates: {
     get: () => ipcRenderer.invoke('updates:get'),
     check: () => ipcRenderer.invoke('updates:check'),

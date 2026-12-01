@@ -5,6 +5,9 @@ Nebula is a minimal Windows desktop app for watching films and series. It organi
 ## Features
 
 - **Watch online.** Trending, search and newly added episodes, plus a player with subtitle languages, custom subtitle files, resume, Up next, speed and seek controls, and provider/mirror switching. See [VIDSRC.md](VIDSRC.md).
+- **Downloads.** Save public-domain films and watch them offline, with a pre-load queue, pause/resume and an optional delete-after-watching. Online VidSrc/2Embed streams can't be downloaded.
+- **Because you watched.** Recommendation rows on Home built from what you play.
+- **Preferences.** Download folder and parallel downloads, default online source and subtitle language, autoplay next, and which Home rows appear.
 - **Library.** Index local folders, filter by title or format, play with subtitles, picture in picture, speed and frame capture.
 - **Accounts.** Local profiles with avatars, kids mode, a 4-digit PIN lock, backup export/import and history reset (Commands → Account, or the avatar menu).
 - **Tools.** Command palette (Ctrl+Shift+K), sleep timer, watch stats, keyboard shortcuts sheet (?), Surprise me.

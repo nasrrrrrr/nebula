@@ -1103,8 +1103,19 @@
     document.documentElement.style.setProperty('--ink', ink || (lum(accent) > 0.6 ? '#000000' : '#ffffff'));
   }
 
+  /** Nebula's Preferences win once after they change (pv = change time). */
+  function applyNebulaPrefs() {
+    const pv = Number(query.get('pv')) || 0;
+    if (!pv || pv <= Number(store.get('vidsrc.pv', '0'))) return;
+    if (query.get('ds_lang')) store.set(C.KEYS.dsLang, query.get('ds_lang'));
+    if (query.get('autonext')) store.set(C.KEYS.autonext, query.get('autonext') === '0' ? '0' : '1');
+    if (query.get('provider')) store.set(C.KEYS.provider, query.get('provider'));
+    store.set('vidsrc.pv', String(pv));
+  }
+
   async function boot() {
     applyAccent();
+    applyNebulaPrefs();
     try {
       Object.assign(config, await api('/config'));
     } catch { /* offline: keep defaults */ }
@@ -1112,7 +1123,7 @@
       $('provider').value = '2embed';
       $('provider').querySelector('[value="vidsrc"]').disabled = true;
     } else {
-      $('provider').value = store.get(C.KEYS.provider, 'vidsrc') === '2embed' ? '2embed' : 'vidsrc';
+      $('provider').value = store.get(C.KEYS.provider, query.get('provider') || 'vidsrc') === '2embed' ? '2embed' : 'vidsrc';
     }
     renderMirrors();
     syncProviderUi();

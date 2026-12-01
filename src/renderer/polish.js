@@ -131,6 +131,12 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   url.searchParams.set('theme', document.body.dataset.theme === 'light' ? 'light' : 'dark');
   url.searchParams.set('accent', css.getPropertyValue('--accent').trim());
   url.searchParams.set('ink', css.getPropertyValue('--accent-ink').trim());
+  // Preferences from Settings → Preferences. pv tells the player they changed.
+  const prefs = state.prefs || {};
+  url.searchParams.set('ds_lang', prefs.onlineLang || 'en');
+  url.searchParams.set('autonext', prefs.onlineAutonext === false ? '0' : '1');
+  url.searchParams.set('provider', prefs.onlineProvider === '2embed' ? '2embed' : 'vidsrc');
+  url.searchParams.set('pv', String(prefs.onlinePrefsAt || 0));
   if (id) {
     url.searchParams.set('id', id);
     url.searchParams.set('type', type === 'tv' ? 'tv' : 'movie');

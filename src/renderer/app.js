@@ -22,6 +22,7 @@ const ICONS = {
   star: '<path d="m12 3.8 2.5 5.1 5.6.8-4.1 4 1 5.6-5-2.7-5 2.7 1-5.6-4-4 5.6-.8z"/>',
   back: '<path d="M15 5.4 8.4 12l6.6 6.6"/>',
   external: '<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13.6V19a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 19V8.6A1.6 1.6 0 0 1 5.6 7H11"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
   folder: '<path d="M3.4 7.4A2.4 2.4 0 0 1 5.8 5h3.1l2 2.6h7.3a2.4 2.4 0 0 1 2.4 2.4v6.6a2.4 2.4 0 0 1-2.4 2.4H5.8a2.4 2.4 0 0 1-2.4-2.4z"/>',
   refresh: '<path d="M19.8 11.4a7.8 7.8 0 1 0-2.3 5.5"/><path d="M20.2 5v6.2h-6.2"/>',
   trash: '<path d="M4.6 7h14.8"/><path d="M9.6 7V4.8h4.8V7"/><path d="m6.8 7 .9 12.2h8.6L17.2 7"/>',
@@ -84,8 +85,7 @@ const NAV = [
       { view: 'discover', label: 'Discover', icon: 'grid' },
       { view: 'movies', label: 'Movies', icon: 'film' },
       { view: 'series', label: 'Series', icon: 'tv' },
-      { view: 'anime', label: 'Anime', icon: 'spark' },
-      { view: 'free', label: 'Free films', icon: 'play' }
+      { view: 'anime', label: 'Anime', icon: 'spark' }
     ]
   },
   {
@@ -94,6 +94,7 @@ const NAV = [
       { view: 'watchlist', label: 'Watchlist', icon: 'bookmark' },
       { view: 'lists', label: 'Collections', icon: 'layers' },
       { view: 'library', label: 'Library', icon: 'folder' },
+      { view: 'downloads', label: 'Downloads', icon: 'download' },
       { view: 'history', label: 'History', icon: 'clock' }
     ]
   },
@@ -1893,6 +1894,7 @@ function render() {
   else if (ui.view === 'collection') html = viewCollection();
   else if (ui.view === 'service') html = viewService();
   else if (ui.view === 'free') html = viewFree();
+  else if (ui.view === 'downloads') html = viewDownloads();
   else if (ui.view === 'lists') html = viewPersonalCollections();
   else html = viewBrowse();
 
@@ -2049,7 +2051,8 @@ function detailHtml(rawItem) {
           ${item.tmdbId ? `<button class="btn primary watch-now" data-act="online-player" data-id="${esc(item.tmdbId)}" data-type="${item.media === 'tv' ? 'tv' : 'movie'}">${icon('play', 15)} Watch now</button>` : ''}
           ${isFree && item.streamUrl
             ? `<button class="btn primary" data-act="play-free" data-id="${esc(item.id)}">
-                 ${icon('play', 14)} ${progress ? 'Resume film' : 'Watch free'}</button>`
+                 ${icon('play', 14)} ${progress ? 'Resume film' : 'Watch free'}</button>
+               ${downloadButtonHtml(item)}`
             : localTarget
               ? `<button class="btn primary" data-act="play-path" data-path="${esc(localTarget.path)}" data-id="${esc(item.id)}">
                    ${icon('play', 14)} ${progress ? 'Resume' : 'Play file'}</button>`

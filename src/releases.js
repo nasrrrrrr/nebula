@@ -1,6 +1,12 @@
 'use strict';
 
 const releases = {
+  '2.3.0': [
+    'Downloads: save public-domain films and watch them offline, with a pre-load queue, pause and resume.',
+    'Because you watched: recommendation rows on Home based on what you play.',
+    'Preferences for downloads, online playback defaults and your Home rows.',
+    'Free films moved out of the sidebar. Find them on Home or in Downloads.'
+  ],
   '2.2.1': [
     'A cleaner watch screen: the video fills the window with one control bar.',
     'Subtitles, quality, episodes and settings open in a slide-out drawer.',

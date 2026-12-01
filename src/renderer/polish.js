@@ -1,29 +1,12 @@
 'use strict';
 
 /* Nebula polish layer, loaded after app.js and workspace.js:
- *  - animated brand mark and launch splash
+ *  - launch splash with the Nebula mark
  *  - sliding nav indicator, card spotlight / tilt, button ripples
  *  - full-window online player (VidSrc / 2Embed) with Continue-watching rail
  *  - tools: sleep timer, frame capture, watch stats, shortcuts sheet, surprise pick
+ *  - account: profile card, PIN lock, backup export / import, history reset
  */
-
-const BRAND_SVG = `<svg class="nebula-mark" viewBox="0 0 64 64" aria-hidden="true">
-  <defs>
-    <linearGradient id="nm-planet" x1=".15" y1=".1" x2=".85" y2=".95">
-      <stop offset="0" stop-color="#e0e7ff"/><stop offset=".4" stop-color="#a78bfa"/><stop offset=".75" stop-color="#7c3aed"/><stop offset="1" stop-color="#0891b2"/>
-    </linearGradient>
-    <linearGradient id="nm-ring" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#c4b5fd"/><stop offset="1" stop-color="#f0abfc"/>
-    </linearGradient>
-    <clipPath id="nm-front"><rect x="-20" y="32" width="104" height="40"/></clipPath>
-  </defs>
-  <g transform="rotate(-22 32 32)">
-    <ellipse class="nm-ring-back" cx="32" cy="32" rx="25" ry="8" fill="none" stroke="url(#nm-ring)" stroke-width="2.4" opacity=".5"/>
-    <circle class="nm-planet" cx="32" cy="32" r="13" fill="url(#nm-planet)"/>
-    <g clip-path="url(#nm-front)"><ellipse cx="32" cy="32" rx="25" ry="8" fill="none" stroke="url(#nm-ring)" stroke-width="2.4"/></g>
-    <g class="nm-orbit"><circle cx="57" cy="32" r="2.6" fill="#fff"/></g>
-  </g>
-</svg>`;
 
 const polish = {
   sleepTimer: 0,
@@ -34,16 +17,6 @@ const polish = {
 const motionOk = () => !document.body.classList.contains('reduce-motion');
 
 /* ------------------------------------------------------------------ brand */
-
-function mountBrand() {
-  const mark = document.querySelector('.brand-mark');
-  if (mark) {
-    mark.innerHTML = BRAND_SVG;
-    mark.classList.add('animated');
-  }
-  const splash = document.getElementById('splash');
-  if (splash) splash.querySelector('.splash-mark').innerHTML = BRAND_SVG;
-}
 
 function hideSplash() {
   const splash = document.getElementById('splash');
@@ -153,6 +126,11 @@ async function openOnline({ id = '', type = 'movie', season = '', episode = '' }
   if (!base) return toast('Online playback is disabled (VIDSRC_ENABLED=false).', 'bad');
   const url = new URL(base);
   url.searchParams.set('profile', state.activeProfileId || 'default');
+  // The player follows Nebula's theme and accent.
+  const css = getComputedStyle(document.body);
+  url.searchParams.set('theme', document.body.dataset.theme === 'light' ? 'light' : 'dark');
+  url.searchParams.set('accent', css.getPropertyValue('--accent').trim());
+  url.searchParams.set('ink', css.getPropertyValue('--accent-ink').trim());
   if (id) {
     url.searchParams.set('id', id);
     url.searchParams.set('type', type === 'tv' ? 'tv' : 'movie');
@@ -417,7 +395,6 @@ function bindPolishKeys() {
 /* ------------------------------------------------------------------ boot */
 
 function bootPolish() {
-  mountBrand();
   bindPointerFx();
   bindPolishKeys();
   const chip = document.getElementById('sleep-chip');

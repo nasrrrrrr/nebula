@@ -54,7 +54,7 @@ const DEFAULT_STATE = {
   wizardDone: false,
   prefs: {
     theme: 'dark',
-    accent: 'nebula',
+    accent: 'mono',
     tmdbKey: '',
     autoplay: true,
     subtitles: true,
@@ -98,8 +98,9 @@ function normalizeState(raw) {
       photo: typeof p.photo === 'string' && p.photo.startsWith('data:image/') && p.photo.length < 400000
         ? p.photo
         : '',
-      color: /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#8b8cf7',
+      color: /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#c9c9ce',
       kids: Boolean(p.kids),
+      pinHash: /^[0-9a-f]{64}$/.test(p.pinHash || '') ? p.pinHash : '',
       data: {
         watchlist: cleanStrings(p.data?.watchlist),
         snapshots: p.data?.snapshots && typeof p.data.snapshots === 'object' ? p.data.snapshots : {},
@@ -270,6 +271,32 @@ function createWindow() {
         await mainWindow.webContents.executeJavaScript('closeOnline(); openCommands(); document.getElementById("command-search").value = ""');
         await wait(800);
         await shot('3-commands');
+        const accountFlow = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.getElementById('commands').close();
+          handleAction({ dataset: { act: 'account' } });
+          await wait(400);
+          out.accountOpen = document.getElementById('account-dialog').open;
+          handleAction({ dataset: { act: 'pin-set' } });
+          for (const k of '12341234') await pinKey(k);
+          await wait(100);
+          out.pinSaved = /^[0-9a-f]{64}$/.test(activeProfile().pinHash || '');
+          lockNow();
+          await wait(200);
+          out.locked = document.body.classList.contains('locked') && document.getElementById('pin-dialog').open;
+          for (const k of '0000') await pinKey(k);
+          await wait(250);
+          out.wrongStaysLocked = document.body.classList.contains('locked');
+          for (const k of '1234') await pinKey(k);
+          await wait(100);
+          out.unlocked = !document.body.classList.contains('locked');
+          handleAction({ dataset: { act: 'account' } });
+          await wait(400);
+          return JSON.stringify(out);
+        })()`);
+        console.log('ACCOUNT', accountFlow);
+        await shot('4-account');
         console.log('SHOTS_OK');
       } catch (error) {
         console.log('SHOTS_FAILED', error.message);

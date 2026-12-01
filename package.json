@@ -8,11 +8,13 @@
   "scripts": {
     "start": "electron .",
     "serve": "node scripts/serve.js",
-    "test": "node --test test/",
-    "test:live": "node --test test/live.test.js",
+    "test": "node --test test/online.test.js",
+    "test:live": "node --test test/live.js",
     "icon": "electron scripts/render-icon.js",
     "dist": "node scripts/build.js",
-    "portable": "node scripts/build.js portable"
+    "portable": "node scripts/build.js portable",
+    "test:ui": "electron test/player-ui.js",
+    "test:all": "npm test && npm run test:ui && npm run test:live"
   },
   "devDependencies": {
     "electron": "45.5.0",

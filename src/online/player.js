@@ -1039,7 +1039,20 @@
 
   /* -------------------------------------------------------------- boot */
 
+  /** Follow Nebula's accent (mono / crimson / graphite). The player stays dark. */
+  function applyAccent() {
+    const hex = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || '').trim()) ? String(v).trim() : null);
+    let accent = hex(query.get('accent'));
+    let ink = hex(query.get('ink'));
+    if (!accent) return;
+    const lum = (c) => { const n = parseInt(c.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+    if (lum(accent) < 0.18) { accent = '#f5f5f5'; ink = '#000000'; } // dark mono accent from the light theme
+    document.documentElement.style.setProperty('--accent', accent);
+    document.documentElement.style.setProperty('--ink', ink || (lum(accent) > 0.6 ? '#000000' : '#ffffff'));
+  }
+
   async function boot() {
+    applyAccent();
     try {
       Object.assign(config, await api('/config'));
     } catch { /* offline: keep defaults */ }

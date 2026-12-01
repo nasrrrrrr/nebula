@@ -59,17 +59,15 @@ const GENRES = {
   10764: 'Reality', 10765: 'Sci-Fi & Fantasy', 10766: 'Soap', 10767: 'Talk', 10768: 'War & Politics'
 };
 
+// Plain, premium palettes: mono (black/white), crimson (black/red), graphite (gray).
 const ACCENTS = [
-  { id: 'nebula', color: '#8b8cf7', label: 'Nebula' },
-  { id: 'teal', color: '#2fb8a8', label: 'Teal' },
-  { id: 'amber', color: '#e3a03c', label: 'Amber' },
-  { id: 'rose', color: '#ef6f8b', label: 'Rose' },
-  { id: 'violet', color: '#a97bf5', label: 'Violet' },
-  { id: 'lime', color: '#94c45c', label: 'Lime' }
+  { id: 'mono', color: '#f2f2f2', label: 'Mono' },
+  { id: 'crimson', color: '#e5383b', label: 'Crimson' },
+  { id: 'graphite', color: '#8e8e96', label: 'Graphite' }
 ];
 
 const AVATARS = ['🪐', '🎬', '🚀', '🦊', '🐼', '🤖', '👾', '🌙', '🎧', '🦄', '🐙', '🍿', '🐯', '🎨'];
-const PROFILE_COLORS = ['#8b8cf7', '#2fb8a8', '#e3a03c', '#ef6f8b', '#4ea8de', '#7bc47f', '#c084fc', '#f97316'];
+const PROFILE_COLORS = ['#f2f2f2', '#c9c9ce', '#8e8e96', '#55555c', '#2a2a2e', '#e5383b', '#9b2226', '#ffffff'];
 
 const KID_BLOCKED_GENRES = new Set([
   'Horror', 'Thriller', 'Crime', 'War', 'War & Politics', 'Soap', 'TV Movie', 'Western'
@@ -303,7 +301,7 @@ function ensureProfiles() {
       name: 'You',
       avatar: '🪐',
       photo: '',
-      color: '#8b8cf7',
+      color: '#c9c9ce',
       kids: false,
       data: {
         watchlist: [...(state.watchlist || [])],
@@ -2976,7 +2974,7 @@ function openWizard() {
     step: 0,
     draft: {
       theme: state.prefs.theme || 'dark',
-      accent: state.prefs.accent || 'nebula',
+      accent: state.prefs.accent || 'mono',
       tmdbKey: state.prefs.tmdbKey || '',
       folders: [...(state.folders || [])],
       files: (state.files || []).length
@@ -3138,8 +3136,10 @@ function applyTheme(theme, accent) {
   const body = document.body;
   body.dataset.theme = theme === 'light' || (theme === 'system' && !systemTheme.matches) ? 'light' : 'dark';
 
-  const value = String(accent || 'nebula');
-  const custom = /^#[0-9a-f]{6}$/i.test(value);
+  const raw = String(accent || 'mono');
+  const custom = /^#[0-9a-f]{6}$/i.test(raw);
+  // Older colour accents (nebula, teal…) map to the new mono default.
+  const value = custom || ACCENTS.some((a) => a.id === raw) ? raw : 'mono';
   body.dataset.accent = custom ? 'custom' : value;
   if (custom) {
     body.style.setProperty('--accent', value);

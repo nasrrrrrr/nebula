@@ -132,7 +132,9 @@ Changing subtitles, autoplay, autonext, provider or mirror rebuilds the iframe a
 
 ### Controls (parent → iframe)
 
-The control bar sends `postMessage({ player: true, action, value? }, embedOrigin)`:
+The watch screen shows one control bar: the provider's own, inside the video (play, seek, CC tracks, speed, fullscreen). Nebula adds no second bar. The title row above the video holds four small buttons: quality (opens Quality and source), **CC** (subtitle language and custom file), **Episodes** (TV) and **Settings**. Each opens a slide-out drawer.
+
+Keyboard shortcuts drive the provider's player remotely with `postMessage({ player: true, action, value? }, embedOrigin)`:
 
 | Control | Action |
 | --- | --- |
@@ -140,10 +142,10 @@ The control bar sends `postMessage({ player: true, action, value? }, embedOrigin
 | Mute (M) | `mute`, `unmute` |
 | Back / forward 10 s (J / L) | `seek-10`, `seek+10` |
 | Restart | `seek0` |
-| Timestamp box (`90`, `5:00`, `1:02:03`) or clicking the progress bar | `seek{N}` |
-| Speed menu, `−` / `+`, `[` / `]` | `rate` with `value` 0.25–4. Steps follow 0.5 → 0.75 → 1 → 1.25 → 1.5 → 1.75 → 2 |
+| Settings → Jump to time (`90`, `5:00`, `1:02:03`), and Resume | `seek{N}` |
+| `[` / `]` | `rate` with `value` 0.25–4. Steps follow 0.5 → 0.75 → 1 → 1.25 → 1.5 → 1.75 → 2 |
 
-Controls stay disabled until the first `PLAYER_EVENT`. VidSrc only accepts commands after the viewer presses play, or after direct autoplay on a custom domain. Browsers can also block programmatic `play` before any interaction. Commands are fire-and-forget, and the bar shows state from events. Your speed is saved (`vidsrc.rate`) and re-applied when the player loads. The VidSrc player also remembers its own speed (gear → Speed, `<` / `>`).
+Remote commands are sent only after the first `PLAYER_EVENT`. VidSrc only accepts commands after the viewer presses play, or after direct autoplay on a custom domain. Browsers can also block programmatic `play` before any interaction. Commands are fire-and-forget, and the bar shows state from events. Your speed is saved (`vidsrc.rate`) and re-applied when the player loads. The VidSrc player also remembers its own speed (gear → Speed, `<` / `>`).
 
 ### Events (iframe → parent)
 
@@ -153,7 +155,7 @@ Controls stay disabled until the first `PLAYER_EVENT`. VidSrc only accepts comma
   "player_status": "playing", "player_progress": 125.4, "player_duration": 7200 } }
 ```
 
-`playing` fires on start, on resume and about every 5 seconds. The UI shows the status (`playing`, `paused`, `completed`, `seeked`), `mm:ss / mm:ss` and a progress bar. Messages are only accepted from the player iframe's own window.
+`playing` fires on start, on resume and about every 5 seconds. Nebula uses them for resume, Up next and progress saving. Messages are only accepted from the player iframe's own window.
 
 ### Resume
 

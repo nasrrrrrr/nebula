@@ -268,6 +268,16 @@ function createWindow() {
         await mainWindow.webContents.executeJavaScript('openOnline({ id: "tt1300854", type: "movie" })');
         await wait(7000);
         await shot('2-online');
+        const playerFrame = mainWindow.webContents.mainFrame.framesInSubtree.find((frame) => frame.url.includes('/player.html'));
+        if (playerFrame) {
+          await playerFrame.executeJavaScript("document.getElementById('speedBtn').click()");
+          await wait(500);
+          await shot('2b-speed');
+          await playerFrame.executeJavaScript("document.body.click(); document.getElementById('ccBtn').click()");
+          await wait(700);
+          await shot('2c-drawer');
+          await playerFrame.executeJavaScript("document.getElementById('drawerClose').click()");
+        }
         await mainWindow.webContents.executeJavaScript('closeOnline(); openCommands(); document.getElementById("command-search").value = ""');
         await wait(800);
         await shot('3-commands');

@@ -433,6 +433,7 @@
     const apply = () => {
       $('browse').hidden = name !== 'browse';
       $('watch').hidden = name !== 'watch';
+      document.body.classList.toggle('watching', name === 'watch');
       window.scrollTo({ top: 0 });
     };
     if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
@@ -469,6 +470,8 @@
     resetPlayerUi();
     showView('watch');
     $('segEpisodes').hidden = S.type !== 'tv';
+    $('epBtn').hidden = S.type !== 'tv';
+    closeDrawer();
     if (S.type !== 'tv' && document.querySelector('#seg .active')?.dataset.pane === 'episodes') selectPane('subs');
     if (S.type === 'tv' && !S.season) {
       // Resume the last episode watched for this show, else S1E1.
@@ -548,8 +551,8 @@
     paintProgress();
     paintStatus('loading');
     setDeckEnabled(false, isVidsrc()
-      ? 'Controls unlock once the video starts. Press play inside the player first. Browsers block programmatic play before you interact with the video.'
-      : '2Embed uses its own on-screen controls. Switch to VidSrc for subtitles, resume and remote controls.');
+      ? 'Press play in the video to unlock these controls.'
+      : '2Embed uses its own on-screen controls. Switch source to VidSrc for these controls.');
     S.origin = new URL(data.embed_url).origin;
     const frame = $('screen');
     frame.src = data.embed_url;
@@ -632,9 +635,11 @@
     $('meta').textContent = [i.year, i.runtime ? `${i.runtime} min` : '', (i.genres || []).slice(0, 3).join(', '), i.rating ? `★ ${Number(i.rating).toFixed(1)}` : '']
       .filter(Boolean).join('  ·  ');
     $('plot').textContent = i.overview || '';
-    $('badges').innerHTML = [i.quality && `<span class="q">${esc(i.quality)}</span>`, `<span>${esc(isVidsrc() ? 'VidSrc' : '2Embed')}</span>`, i.imdb_id && `<span>${esc(i.imdb_id)}</span>`]
-      .filter(Boolean).join('');
+    $('badges').innerHTML = '';
     if (i.poster) $('poster').src = img(i.poster, 'w342');
+    const quality = isVidsrc() ? i.quality || 'Auto' : 'Auto';
+    $('qualityBtn').textContent = quality;
+    $('qualityNow').textContent = quality;
     const art = i.backdrop || i.still || i.poster;
     if (art) $('backdrop').style.backgroundImage = `url("${img(art, 'w1280').replace(/"/g, '')}")`;
     document.title = `${heading} · Nebula`;
@@ -721,9 +726,32 @@
     store.set(C.KEYS.rate, String(r));
     if (![...$('rate').options].some((o) => Number(o.value) === r)) $('rate').add(new Option(`${r}×`, String(r)));
     $('rate').value = String(r);
+    paintSpeed();
     if (send('rate', r) && !silent) toast(`Speed ${r}×`);
   }
+  function paintSpeed() {
+    const r = currentRate();
+    $('speedBtn').textContent = `${r}×`;
+    $('speedList').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.rate) === r));
+  }
+  $('speedList').innerHTML = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => `<button type="button" data-rate="${r}">${r === 1 ? 'Normal' : `${r}×`}</button>`).join('');
+  $('speedList').onclick = (e) => {
+    const b = e.target.closest('[data-rate]');
+    if (!b) return;
+    if (!S.ready && isVidsrc()) toast('Speed applies once the video is playing.', 'warn');
+    setRate(b.dataset.rate);
+    closePop();
+  };
+  function closePop() { $('speedPop').hidden = true; $('speedBtn').classList.remove('on'); }
+  $('speedBtn').onclick = (e) => {
+    e.stopPropagation();
+    const open = $('speedPop').hidden;
+    $('speedPop').hidden = !open;
+    $('speedBtn').classList.toggle('on', open);
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.pop-wrap')) closePop(); });
   $('rate').value = String(currentRate());
+  paintSpeed();
   $('rate').onchange = () => setRate($('rate').value);
   $('slower').onclick = () => setRate(C.stepRate(currentRate(), -1));
   $('faster').onclick = () => setRate(C.stepRate(currentRate(), 1));
@@ -1003,6 +1031,28 @@
   }
   $('seg').onclick = (e) => { const b = e.target.closest('[data-pane]'); if (b) selectPane(b.dataset.pane); };
 
+  function openDrawer(pane) {
+    selectPane(pane);
+    $('scrim').hidden = false;
+    requestAnimationFrame(() => { $('panel').classList.add('open'); $('scrim').classList.add('open'); });
+    if (pane === 'episodes') $('eps').querySelector('.current')?.scrollIntoView({ block: 'center' });
+  }
+  function closeDrawer() {
+    $('panel').classList.remove('open');
+    $('scrim').classList.remove('open');
+    setTimeout(() => { if (!$('panel').classList.contains('open')) $('scrim').hidden = true; }, 350);
+  }
+  const drawerOpen = () => $('panel').classList.contains('open');
+  $('ccBtn').onclick = () => (drawerOpen() && $('seg').querySelector('.active')?.dataset.pane === 'subs' ? closeDrawer() : openDrawer('subs'));
+  $('qualityBtn').onclick = () => openDrawer('source');
+  $('epBtn').onclick = () => openDrawer('episodes');
+  $('moreBtn').onclick = () => openDrawer('playback');
+  $('drawerClose').onclick = closeDrawer;
+  $('scrim').onclick = closeDrawer;
+  $('applySubs').addEventListener('click', closeDrawer);
+  $('applySource').addEventListener('click', closeDrawer);
+  $('eps').addEventListener('click', (e) => { if (e.target.closest('[data-ep]')) closeDrawer(); });
+
   /* ---------------------------------------------------------- keyboard */
 
   document.addEventListener('keydown', (e) => {
@@ -1010,11 +1060,13 @@
     if (e.key === '/') { e.preventDefault(); $('q').focus(); return; }
     if ($('watch').hidden) return;
     const k = e.key.toLowerCase();
+    if (k === 'escape' && (drawerOpen() || !$('speedPop').hidden)) e.stopPropagation();
     const map = {
       k: () => $('toggle').click(), ' ': () => $('toggle').click(), j: () => send('seek-10'), l: () => send('seek+10'),
       m: () => $('mute').click(), f: () => $('full').click(), '[': () => $('slower').click(), ']': () => $('faster').click(),
       n: () => S.type === 'tv' && $('nextEp').click(), p: () => S.type === 'tv' && $('prevEp').click(),
-      escape: () => { if (!$('upnext').hidden) clearUpnext(); }
+      c: () => $('ccBtn').click(),
+      escape: () => { if (drawerOpen()) closeDrawer(); else if (!$('speedPop').hidden) closePop(); else if (!$('upnext').hidden) clearUpnext(); }
     };
     if (map[k]) { e.preventDefault(); map[k](); }
   });
@@ -1086,6 +1138,44 @@
       loadCatalog(1);
     }
   }
+
+  /* Smooth wheel scrolling: eases the wheel delta instead of jumping.
+   * Skips nested scroll areas, horizontal swipes, Ctrl+wheel zoom and reduced motion. */
+  function smoothWheel(scroller, reduced) {
+    const box = () => (scroller === window ? document.scrollingElement : scroller);
+    let target = null;
+    let frame = 0;
+    const step = () => {
+      const el = box();
+      const current = el.scrollTop;
+      const next = current + (target - current) * 0.18;
+      const done = Math.abs(target - next) < 0.6;
+      el.scrollTo({ top: done ? target : next, behavior: 'instant' });
+      const stuck = !done && el.scrollTop === current; // reached an edge or layout changed
+    if (done || stuck) {
+        frame = 0;
+        target = null;
+        return;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    (scroller === window ? window : scroller).addEventListener('wheel', (event) => {
+      if (event.ctrlKey || event.defaultPrevented || reduced() || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const el = box();
+      for (let node = event.target; node && node !== el && node !== document.body && node.nodeType === 1; node = node.parentElement) {
+        if (node.scrollHeight > node.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(node).overflowY)) return;
+      }
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 36 : event.deltaMode === 2 ? el.clientHeight : 1;
+      const max = el.scrollHeight - el.clientHeight;
+      target = Math.max(0, Math.min(max, (target ?? el.scrollTop) + event.deltaY * unit));
+      if (!frame) frame = requestAnimationFrame(step);
+    }, { passive: false });
+    // Scrollbar drags and keyboard scrolling take over from an unfinished glide.
+    (scroller === window ? window : scroller).addEventListener('pointerdown', () => { cancelAnimationFrame(frame); frame = 0; target = null; });
+    (scroller === window ? window : scroller).addEventListener('keydown', () => { cancelAnimationFrame(frame); frame = 0; target = null; });
+  }
+  smoothWheel(window, () => matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   window.NebulaPlayer = { state: S, store, send, load, rebuild, openTitle, precheckSubtitle, toast, langsState };
   boot();

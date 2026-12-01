@@ -392,11 +392,50 @@ function bindPolishKeys() {
   }, true);
 }
 
+/* Smooth wheel scrolling: eases the wheel delta instead of jumping.
+ * Skips nested scroll areas, horizontal swipes, Ctrl+wheel zoom and reduced motion. */
+function smoothWheel(scroller, reduced) {
+  const box = () => (scroller === window ? document.scrollingElement : scroller);
+  let target = null;
+  let frame = 0;
+  const step = () => {
+    const el = box();
+    const current = el.scrollTop;
+    const next = current + (target - current) * 0.18;
+    const done = Math.abs(target - next) < 0.6;
+    el.scrollTo({ top: done ? target : next, behavior: 'instant' });
+    const stuck = !done && el.scrollTop === current; // reached an edge or layout changed
+    if (done || stuck) {
+      frame = 0;
+      target = null;
+      return;
+    }
+    frame = requestAnimationFrame(step);
+  };
+  (scroller === window ? window : scroller).addEventListener('wheel', (event) => {
+    if (event.ctrlKey || event.defaultPrevented || reduced() || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const el = box();
+    for (let node = event.target; node && node !== el && node !== document.body && node.nodeType === 1; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(node).overflowY)) return;
+    }
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 36 : event.deltaMode === 2 ? el.clientHeight : 1;
+    const max = el.scrollHeight - el.clientHeight;
+    target = Math.max(0, Math.min(max, (target ?? el.scrollTop) + event.deltaY * unit));
+    if (!frame) frame = requestAnimationFrame(step);
+  }, { passive: false });
+  // Scrollbar drags and keyboard scrolling take over from an unfinished glide.
+  (scroller === window ? window : scroller).addEventListener('pointerdown', () => { cancelAnimationFrame(frame); frame = 0; target = null; });
+  (scroller === window ? window : scroller).addEventListener('keydown', () => { cancelAnimationFrame(frame); frame = 0; target = null; });
+}
+
 /* ------------------------------------------------------------------ boot */
 
 function bootPolish() {
   bindPointerFx();
   bindPolishKeys();
+  const view = document.getElementById('view');
+  if (view) smoothWheel(view, () => !motionOk());
   const chip = document.getElementById('sleep-chip');
   chip?.addEventListener('click', openSleepTimer);
   const ready = () => setTimeout(() => {

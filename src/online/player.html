@@ -65,179 +65,191 @@
     <!-- ============================================================= watch -->
     <section id="watch" class="view" hidden>
       <div class="backdrop" id="backdrop" aria-hidden="true"></div>
-      <button class="btn ghost back" id="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>Browse</button>
 
-      <div class="watch-grid">
-        <div class="stage-col">
-          <div class="stage" id="stage">
-            <iframe id="screen" title="Video player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
-            <div class="stage-veil" id="veil">
-              <div class="spinner" aria-hidden="true"><i></i><i></i><i></i></div>
-              <p id="veilText">Loading player…</p>
-              <div class="row" id="veilActions"></div>
-            </div>
-            <div class="upnext" id="upnext" hidden>
-              <span class="eyebrow">Up next</span>
-              <strong id="upnextTitle"></strong>
-              <div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" /><circle id="upnextRing" cx="18" cy="18" r="16" /></svg><b id="upnextCount">10</b></div>
-              <div class="row">
-                <button class="btn primary" id="upnextNow" type="button">Play now</button>
-                <button class="btn glass" id="upnextCancel" type="button">Cancel</button>
-              </div>
-            </div>
+      <div class="cinema">
+        <header class="cinema-top">
+          <button class="ctl back" id="back" type="button" aria-label="Back to browse" title="Back"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg></button>
+          <div class="now-playing">
+            <h1 id="title"></h1>
+            <p class="meta" id="meta"></p>
           </div>
+          <div class="badges" id="badges"></div>
+          <div class="top-actions">
+            <button class="chip" id="qualityBtn" type="button" title="Quality and source">Auto</button>
+            <button class="chip" id="ccBtn" type="button" title="Subtitles">CC</button>
+            <button class="ctl" id="epBtn" type="button" title="Episodes" aria-label="Episodes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button>
+            <button class="ctl" id="moreBtn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></button>
+          </div>
+        </header>
 
+        <div class="stage" id="stage">
+          <iframe id="screen" title="Video player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
+          <div class="stage-veil" id="veil">
+            <div class="spinner" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p id="veilText">Loading player…</p>
+            <div class="row" id="veilActions"></div>
+          </div>
           <div class="resume" id="resume" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2" /><circle cx="12" cy="12" r="9" /></svg>
-            <span>Resume from <b id="resumeAt">0:00</b>?</span>
+            <span>Resume from <b id="resumeAt">0:00</b></span>
             <button class="btn primary sm" id="resumeYes" type="button">Resume</button>
             <button class="btn glass sm" id="resumeNo" type="button">Start over</button>
           </div>
-
-          <!-- Playback controls (postMessage to the VidSrc iframe) -->
-          <div class="deck" id="deck" data-ready="false">
-            <div class="track" id="track" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuenow="0" tabindex="0">
-              <div class="track-fill" id="trackFill"></div>
-              <div class="track-knob" id="trackKnob"></div>
-              <div class="track-tip" id="trackTip">0:00</div>
+          <div class="upnext" id="upnext" hidden>
+            <span class="eyebrow">Up next</span>
+            <strong id="upnextTitle"></strong>
+            <div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" /><circle id="upnextRing" cx="18" cy="18" r="16" /></svg><b id="upnextCount">10</b></div>
+            <div class="row">
+              <button class="btn primary sm" id="upnextNow" type="button">Play now</button>
+              <button class="btn glass sm" id="upnextCancel" type="button">Cancel</button>
             </div>
-            <div class="deck-row">
-              <div class="deck-group">
-                <button class="ctl big" id="toggle" type="button" data-ctl aria-label="Play" title="Play / pause (K or Space)">
-                  <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-                  <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
-                </button>
-                <button class="ctl" type="button" data-ctl data-action="seek-10" title="Back 10 s (J)"><svg viewBox="0 0 24 24"><path d="M11 17 6 12l5-5M18 17l-5-5 5-5" /></svg><small>10</small></button>
-                <button class="ctl" type="button" data-ctl data-action="seek+10" title="Forward 10 s (L)"><small>10</small><svg viewBox="0 0 24 24"><path d="m13 17 5-5-5-5M6 17l5-5-5-5" /></svg></button>
-                <button class="ctl" type="button" data-ctl data-action="seek0" title="Restart"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" /></svg></button>
-                <button class="ctl" id="mute" type="button" data-ctl title="Mute (M)">
-                  <svg class="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6" /></svg>
-                  <svg class="i-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6" /></svg>
-                </button>
-                <span class="clock"><b id="now">0:00</b> / <span id="dur">0:00</span></span>
-              </div>
-              <div class="deck-group">
-                <form class="jump" id="jump">
-                  <input id="jumpTo" inputmode="numeric" placeholder="1:23:45" aria-label="Seek to timestamp" data-ctl />
-                  <button class="ctl" type="submit" data-ctl title="Seek to timestamp">Go</button>
-                </form>
-                <div class="speed" title="Speed ([ and ])">
-                  <button class="ctl" type="button" data-ctl id="slower" aria-label="Slower">−</button>
-                  <select id="rate" data-ctl aria-label="Playback speed"></select>
-                  <button class="ctl" type="button" data-ctl id="faster" aria-label="Faster">+</button>
-                </div>
-                <span class="pill" id="statusPill" data-status="idle">idle</span>
-                <button class="ctl" id="full" type="button" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
-              </div>
-            </div>
-            <p class="deck-note" id="deckNote">Controls unlock once the video starts. Press play inside the player first. Browsers block programmatic play before you interact with the video.</p>
           </div>
-
-          <article class="about" id="about">
-            <img id="poster" alt="" />
-            <div>
-              <div class="badges" id="badges"></div>
-              <h1 id="title"></h1>
-              <p class="meta" id="meta"></p>
-              <p class="plot" id="plot"></p>
-            </div>
-          </article>
         </div>
 
-        <!-- ======================================================= side panel -->
-        <aside class="panel" id="panel">
+        <!-- Remote-control bridge. Hidden: the provider's own player is the only visible control bar.
+             Keyboard shortcuts still drive it through postMessage. -->
+        <div class="deck" id="deck" data-ready="false">
+          <div class="track" id="track" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuenow="0" tabindex="0">
+            <div class="track-fill" id="trackFill"></div>
+            <div class="track-knob" id="trackKnob"></div>
+            <div class="track-tip" id="trackTip">0:00</div>
+          </div>
+          <div class="deck-row">
+            <div class="deck-group">
+              <button class="ctl big" id="toggle" type="button" data-ctl aria-label="Play" title="Play / pause (K)">
+                <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+              </button>
+              <button class="ctl" type="button" data-ctl data-action="seek-10" title="Back 10 s (J)" aria-label="Back 10 seconds">
+                <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v4h4" /></svg><small>10</small></button>
+              <button class="ctl" type="button" data-ctl data-action="seek+10" title="Forward 10 s (L)" aria-label="Forward 10 seconds">
+                <small>10</small><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v4h-4" /></svg></button>
+              <button class="ctl" id="mute" type="button" data-ctl title="Mute (M)" aria-label="Mute">
+                <svg class="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6" /></svg>
+                <svg class="i-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6" /></svg>
+              </button>
+              <span class="clock"><b id="now">0:00</b><span class="sep">/</span><span id="dur">0:00</span></span>
+              <span class="pill" id="statusPill" data-status="idle">idle</span>
+            </div>
+            <div class="deck-group">
+              <div class="pop-wrap">
+                <button class="chip" id="speedBtn" type="button" title="Speed ([ and ])">1×</button>
+                <div class="pop" id="speedPop" hidden>
+                  <span class="pop-title">Speed</span>
+                  <div class="speed-list" id="speedList"></div>
+                  <div class="speed-step">
+                    <button class="ctl" type="button" data-ctl id="slower" aria-label="Slower">−</button>
+                    <select id="rate" data-ctl aria-label="Playback speed"></select>
+                    <button class="ctl" type="button" data-ctl id="faster" aria-label="Faster">+</button>
+                  </div>
+                </div>
+              </div>
+              <button class="ctl" id="full" type="button" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+            </div>
+          </div>
+          <p class="deck-note" id="deckNote">Press play in the video to unlock these controls.</p>
+        </div>
+
+        <p class="plot" id="plot"></p>
+        <img id="poster" alt="" hidden />
+      </div>
+
+      <!-- Drawer: opened from CC, quality, episodes or settings -->
+      <div class="scrim" id="scrim" hidden></div>
+      <aside class="panel drawer" id="panel" aria-label="Player settings">
+        <div class="drawer-head">
           <div class="seg" role="tablist" id="seg">
             <button type="button" role="tab" data-pane="subs" class="active">Subtitles</button>
             <button type="button" role="tab" data-pane="episodes" id="segEpisodes">Episodes</button>
-            <button type="button" role="tab" data-pane="playback">Playback</button>
-            <button type="button" role="tab" data-pane="source">Source</button>
+            <button type="button" role="tab" data-pane="source">Quality</button>
+            <button type="button" role="tab" data-pane="playback">Settings</button>
           </div>
+          <button class="ctl" id="drawerClose" type="button" aria-label="Close">✕</button>
+        </div>
 
-          <!-- Subtitles -->
-          <div class="pane active" data-pane="subs">
-            <h3>Default subtitle language</h3>
-            <p class="hint">Priority list, up to 3. The first language with a subtitle wins. Sent as <code>ds_lang</code>.</p>
-            <ol class="langs" id="langList"></ol>
-            <div class="row">
-              <select id="langAdd" aria-label="Add a language"></select>
-              <button class="btn glass sm" id="langAddBtn" type="button">Add</button>
-              <label class="switch"><input type="checkbox" id="langNone" /><span></span>None</label>
-            </div>
-
-            <h3>Custom subtitle</h3>
+        <div class="pane active" data-pane="subs">
+          <h3>Subtitle language</h3>
+          <p class="hint">Up to 3, in order. The first one available is used.</p>
+          <ol class="langs" id="langList"></ol>
+          <div class="row">
+            <select id="langAdd" aria-label="Add a language"></select>
+            <button class="btn glass sm" id="langAddBtn" type="button">Add</button>
+            <label class="switch"><input type="checkbox" id="langNone" /><span></span>Off</label>
+          </div>
+          <details class="more-subs" id="moreSubs">
+            <summary>Use your own subtitle file</summary>
             <form id="subForm" class="stack" novalidate>
-              <label>Subtitle URL (.vtt or .srt)
+              <label>File URL (.vtt or .srt)
                 <input id="subUrl" type="url" placeholder="https://example.com/subs/en.vtt" spellcheck="false" />
               </label>
               <div class="two">
-                <label>Label <input id="subLabel" placeholder="Custom subtitle" maxlength="60" /></label>
+                <label>Name <input id="subLabel" placeholder="Custom subtitle" maxlength="60" /></label>
                 <label>Language <input id="subLang" placeholder="en" maxlength="3" /></label>
               </div>
-              <p class="hint warn">Your subtitle file is fetched by your browser only. The host must send <code>Access-Control-Allow-Origin</code>. Our servers never download it.</p>
+              <p class="hint">Fetched by your browser only. The host must allow cross-origin access (<code>Access-Control-Allow-Origin</code>).</p>
               <div class="row">
                 <button class="btn primary sm" type="submit" id="subLoad">Load subtitle</button>
                 <button class="btn ghost sm" type="button" id="subClear">Remove</button>
               </div>
             </form>
-            <p class="hint">Built-in subtitles are automatic. The player lists every available track and prefers tracks extracted from the video. Pick a track from the CC menu inside the player.</p>
-            <button class="btn glass block" id="applySubs" type="button">Apply subtitle settings</button>
-          </div>
+          </details>
+          <p class="hint">Built-in tracks are automatic. Pick one from the CC menu inside the video.</p>
+          <button class="btn primary block" id="applySubs" type="button">Apply</button>
+        </div>
 
-          <!-- Episodes -->
-          <div class="pane" data-pane="episodes">
-            <div class="row between">
-              <select id="season" aria-label="Season"></select>
-              <div class="row">
-                <button class="btn glass sm" id="prevEp" type="button">‹ Prev</button>
-                <button class="btn glass sm" id="nextEp" type="button">Next ›</button>
-              </div>
+        <div class="pane" data-pane="episodes">
+          <div class="row between">
+            <select id="season" aria-label="Season"></select>
+            <div class="row">
+              <button class="btn glass sm" id="prevEp" type="button">‹ Prev</button>
+              <button class="btn glass sm" id="nextEp" type="button">Next ›</button>
             </div>
-            <label class="switch line"><input type="checkbox" id="wholeShow" /><span></span>Use the provider's episode picker (whole show)</label>
-            <ul class="eps" id="eps"></ul>
           </div>
+          <label class="switch line"><input type="checkbox" id="wholeShow" /><span></span>Use the provider's episode picker</label>
+          <ul class="eps" id="eps"></ul>
+        </div>
 
-          <!-- Playback -->
-          <div class="pane" data-pane="playback">
-            <label class="switch line"><input type="checkbox" id="autonext" /><span></span>Auto-play next episode</label>
-            <p class="hint">Adds <code>autonext=1</code>. Nebula also shows an Up next countdown when an episode completes.</p>
-            <label class="switch line"><input type="checkbox" id="autoplay" /><span></span>Autoplay</label>
-            <p class="hint">Direct autoplay without a play button works on custom domains only. Official domains show a play button first. Unmuted autoplay can be blocked, so the player falls back to muted.</p>
-            <h3>Keyboard</h3>
-            <dl class="keys">
-              <dt>K / Space</dt><dd>Play or pause</dd>
-              <dt>J / L</dt><dd>Back / forward 10 s</dd>
-              <dt>M</dt><dd>Mute</dd>
-              <dt>[ / ]</dt><dd>Slower / faster</dd>
-              <dt>F</dt><dd>Fullscreen</dd>
-              <dt>N / P</dt><dd>Next / previous episode</dd>
-              <dt>/</dt><dd>Search</dd>
-            </dl>
+        <div class="pane" data-pane="source">
+          <div class="quality-now"><span>Stream quality</span><strong id="qualityNow">Auto</strong></div>
+          <p class="hint">The provider streams the best quality it has for this title. Switch source if playback stutters or fails.</p>
+          <label>Source
+            <select id="provider">
+              <option value="vidsrc">VidSrc · subtitles, controls, resume</option>
+              <option value="2embed">2Embed · its own player</option>
+            </select>
+          </label>
+          <label>Server
+            <select id="mirror"></select>
+          </label>
+          <div class="custom" id="customBox" hidden>
+            <label>Custom domain <input id="customHost" placeholder="https://watch.example.com" spellcheck="false" /></label>
+            <p class="hint">CNAME <code>@</code> → <code>vidsrc-ip.com</code> (Cloudflare, Proxied) with SSL/TLS set to <b>Flexible</b>. Fewer ads, no logo, direct autoplay.</p>
           </div>
+          <button class="btn primary block" id="applySource" type="button">Reload with this source</button>
+          <p class="hint dim" id="sourceInfo"></p>
+          <ul class="perks" hidden></ul>
+        </div>
 
-          <!-- Source -->
-          <div class="pane" data-pane="source">
-            <label>Provider
-              <select id="provider">
-                <option value="vidsrc">VidSrc · subtitles, controls, resume</option>
-                <option value="2embed">2Embed · its own player</option>
-              </select>
-            </label>
-            <label>Mirror
-              <select id="mirror"></select>
-            </label>
-            <div class="custom" id="customBox" hidden>
-              <label>Custom domain <input id="customHost" placeholder="https://watch.example.com" spellcheck="false" /></label>
-              <p class="hint">Point a domain at VidSrc: CNAME <code>@</code> → <code>vidsrc-ip.com</code> (Cloudflare, Proxied) and set SSL/TLS to <b>Flexible</b>, not Full or Strict. The target can change, so check VidSrc announcements.</p>
-            </div>
-            <ul class="perks">
-              <li>50% fewer ads</li><li>No VidSrc logo</li><li>Your own URL</li><li>True direct autoplay</li>
-            </ul>
-            <p class="hint">Official domains are interchangeable. If a host is down or blocked, pick another mirror and the player reloads at the same position.</p>
-            <button class="btn glass block" id="applySource" type="button">Reload with this source</button>
-            <p class="hint dim" id="sourceInfo"></p>
-          </div>
-        </aside>
-      </div>
+        <div class="pane" data-pane="playback">
+          <label class="switch line"><input type="checkbox" id="autonext" /><span></span>Auto-play next episode</label>
+          <label class="switch line"><input type="checkbox" id="autoplay" /><span></span>Autoplay</label>
+          <p class="hint">Without a custom domain the video still shows a play button first.</p>
+          <h3>Jump to time</h3>
+          <form class="jump" id="jump">
+            <input id="jumpTo" inputmode="numeric" placeholder="1:23:45" aria-label="Seek to timestamp" data-ctl />
+            <button class="btn glass sm" type="submit" data-ctl>Go</button>
+          </form>
+          <h3>Keyboard</h3>
+          <dl class="keys">
+            <dt>K</dt><dd>Play or pause</dd>
+            <dt>J / L</dt><dd>Back / forward 10 s</dd>
+            <dt>M</dt><dd>Mute</dd>
+            <dt>[ / ]</dt><dd>Speed</dd>
+            <dt>C</dt><dd>Subtitles</dd>
+            <dt>F</dt><dd>Fullscreen</dd>
+            <dt>N / P</dt><dd>Next / previous episode</dd>
+          </dl>
+        </div>
+      </aside>
     </section>
   </main>
 

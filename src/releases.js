@@ -5,7 +5,8 @@ const releases = {
     'Watch online: a full player for movies and shows with VidSrc and 2Embed, trending, search and new episodes.',
     'Subtitle control: a default-language priority list and your own .vtt or .srt files.',
     'Resume where you stopped, Up next for series, speed, seek and mirror switching.',
-    'A new logo, a launch animation and smoother motion throughout.',
+    'A minimal look in Mono, Crimson or Graphite, with a launch animation and smoother motion.',
+    'Accounts: lock a profile with a PIN, and back up or restore everything.',
     'New tools: sleep timer, frame capture, watch stats and a keyboard shortcuts sheet.',
     'Updates from GitHub Releases or any HTTPS folder, including for the portable edition.'
   ],

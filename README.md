@@ -1,29 +1,46 @@
 # Nebula
 
-Nebula is a Windows desktop app for organizing and watching local video, discovering films and series through TMDB, and browsing public-domain films. Profiles keep their own watchlist, collections, and playback progress.
+Nebula is a minimal Windows desktop app for watching films and series. It organizes local video, discovers titles through TMDB, plays public-domain films, and streams movies and shows online through VidSrc and 2Embed. Each profile keeps its own watchlist, collections and progress, and can be locked with a PIN.
 
-## Run and build
+## Features
+
+- **Watch online.** Trending, search and newly added episodes, plus a player with subtitle languages, custom subtitle files, resume, Up next, speed and seek controls, and provider/mirror switching. See [VIDSRC.md](VIDSRC.md).
+- **Library.** Index local folders, filter by title or format, play with subtitles, picture in picture, speed and frame capture.
+- **Accounts.** Local profiles with avatars, kids mode, a 4-digit PIN lock, backup export/import and history reset (Commands → Account, or the avatar menu).
+- **Tools.** Command palette (Ctrl+Shift+K), sleep timer, watch stats, keyboard shortcuts sheet (?), Surprise me.
+- **Look.** Mono (black/white), Crimson (black/red) or Graphite (gray) on a dark or light theme, with Reduce motion.
+- **Auto-update.** The installer updates itself in the background. The portable edition tells you when a new version is out.
+
+## Run, test and build
 
 ```powershell
 npm ci
 npm start
+```
+
+```powershell
+npm test
+```
+
+```powershell
 npm run dist
 ```
 
-The Windows installer and portable executable are written to `dist/<version>/`. Use `npm run portable` for the portable executable alone.
+`npm run dist` writes `Nebula-Setup-<version>.exe` (installer) and `Nebula-Portable-<version>.exe` to `dist/<version>/`. `npm run portable` builds only the portable exe. `npm run test:ui` and `npm run test:live` run the player UI and live API tests.
 
-## Publish a Windows update
+## Publish updates
 
-1. Bump the version in the package and lockfile, and add an entry for it in `src/releases.js`. Nebula displays those notes after the first launch of the new version.
-2. Set `NEBULA_UPDATE_URL` to your HTTPS release directory and `NEBULA_UPDATE_PUBLISHER` to the publisher name on your signing certificate. Configure Windows signing credentials for electron-builder and run `npm run dist`.
-3. Upload the signed `Nebula-Setup-<version>.exe` and its `.blockmap` to the release directory, then upload `latest.yml` from the same build.
+1. Bump the version in `package.json` and add notes in `src/releases.js`. Nebula shows them after the update installs.
+2. Pick a feed before building:
+   - GitHub Releases: `$env:NEBULA_UPDATE_GITHUB = 'owner/repo'`. With `$env:GH_TOKEN` and `$env:NEBULA_PUBLISH = '1'`, the build uploads a draft release for you.
+   - Any static HTTPS folder: `$env:NEBULA_UPDATE_URL = 'https://example.com/nebula/'`.
+3. Optional: `$env:NEBULA_UPDATE_PUBLISHER = 'Your Name'` with Windows signing credentials makes updates require that code signature. Without it, updates are checked by HTTPS and the sha512 in `latest.yml`.
+4. Run `npm run dist`, then upload `Nebula-Setup-<version>.exe`, its `.blockmap`, `Nebula-Portable-<version>.exe` and `latest.yml`.
 
-Install the feed-enabled Windows installer to enroll a device in updates. It checks at startup and every four hours when automatic updates are enabled. Downloads run in the background. Nebula prompts for a restart when the update is ready. The portable and local unsigned builds display release notes for their bundled versions.
+Installed copies check at startup, every 4 hours, and when the window regains focus after an hour. They download in the background and install on restart or quit. Portable copies show a Download button. Builds without a feed never check.
 
-[electron-builder v26 auto-update documentation](https://www.electron.build/v26/docs/features/auto-update/)
+[electron-builder auto-update documentation](https://www.electron.build/auto-update)
 
 ## Featured artwork
 
 The bundled `assets/kestrel-bay.jpg` backdrop was made with the built-in image generator.
-
-> Photorealistic widescreen movie backdrop for a desktop media library. At blue hour a single weathered lighthouse on the far right of a rugged headland lights a rough, misty bay. The left half is mostly dark open water and deep navy sky for readable UI overlay text. Cinematic teal and indigo, subtle warm lantern, natural rock and water textures, panoramic composition. No letters, people, logos or watermark.

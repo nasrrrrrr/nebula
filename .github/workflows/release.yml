@@ -72,7 +72,8 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           tag="v$version"
-          notes=$(node -p "(require('./src/releases.js')['$version'] || []).map(n => '- ' + n).join('\n')")
+          changes=$(node -p "(require('./src/releases.js')['$version'] || []).map(n => '- ' + n).join('\n')")
+          notes=$(printf 'Made by Nasr.\n\n**Download:** Windows `Nebula.exe`, Mac `.dmg` (arm64 = Apple silicon, x64 = Intel), Linux `.AppImage` or `.deb`. You do not need the Source code files.\n\n%s\n' "$changes")
           find out -type f | sort
           files=$(find out -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' -o -name 'latest*.yml' \))
           if gh release view "$tag" >/dev/null 2>&1; then

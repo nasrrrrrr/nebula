@@ -3,7 +3,7 @@
   "version": "2.5.0",
   "private": true,
   "description": "Nebula - a quiet desktop media library",
-  "author": "Nebula",
+  "author": "Nasr",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -25,7 +25,7 @@
   "build": {
     "appId": "com.nebula.desktop",
     "productName": "Nebula",
-    "copyright": "Copyright © 2026 Nebula",
+    "copyright": "Copyright © 2026 Nasr",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -89,7 +89,7 @@
       "icon": "build/icon.png",
       "category": "AudioVideo",
       "synopsis": "A quiet desktop media library",
-      "maintainer": "Nebula <nebula@users.noreply.github.com>",
+      "maintainer": "Nasr <nasrrrrrr@users.noreply.github.com>",
       "target": [
         {
           "target": "AppImage",

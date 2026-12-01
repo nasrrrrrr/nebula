@@ -1,5 +1,18 @@
 # Nebula
 
+Made by **Nasr** ([@nasrrrrrr](https://github.com/nasrrrrrr)). Nebula is my own project: I designed and built it.
+
+## Get Nebula
+
+**Download Nebula from the [Releases page](https://github.com/nasrrrrrr/nebula/releases/latest).** You don't need the source code to use it. Skip the green Code button and the "Source code (zip)" files on the release.
+
+| Your computer | Download |
+| --- | --- |
+| Windows | `Nebula.exe`: one file, no install. Run it and it keeps itself up to date. |
+| Mac (Apple silicon) | `Nebula-<version>-mac-arm64.dmg` |
+| Mac (Intel) | `Nebula-<version>-mac-x64.dmg` |
+| Linux | `Nebula-<version>-linux-x86_64.AppImage` (updates itself) or the `.deb` |
+
 Nebula is a minimal desktop app for Windows, macOS and Linux for watching films and series. It organizes local video, discovers titles through TMDB, plays public-domain films, and streams movies and shows online through VidSrc and 2Embed. Each profile keeps its own watchlist, collections and progress, and can be locked with a PIN.
 
 ## Features
@@ -15,15 +28,13 @@ Nebula is a minimal desktop app for Windows, macOS and Linux for watching films 
 - **Look.** Mono (black/white), Crimson (black/red) or Graphite (gray) on a dark or light theme, with Reduce motion.
 - **Auto-update.** Every time Nebula starts it checks GitHub Releases, downloads the new version in the background and installs it when you restart or quit.
 
-## Download
+## Installing
 
-Get the latest build from the Releases page:
+- **Windows:** keep `Nebula.exe` anywhere and double-click it. If Windows SmartScreen warns about an unknown app, choose More info, then Run anyway.
+- **Mac:** open the `.dmg` and drag Nebula to Applications. The first time, right-click Nebula and choose Open. Nebula tells you when a new version is out.
+- **Linux:** for the AppImage, run `chmod +x Nebula-*.AppImage`, then start it. For the .deb, run `sudo apt install ./Nebula-*.deb`.
 
-- **Windows:** `Nebula.exe`. One file, no installer. Keep it anywhere and run it; it updates itself.
-- **macOS:** `Nebula-<version>-mac-arm64.dmg` (Apple silicon) or `-mac-x64.dmg` (Intel). Drag Nebula to Applications. The app isn't notarized, so the first time, right-click it and choose Open. Nebula tells you when a new version is out.
-- **Linux:** `Nebula-<version>-linux-x86_64.AppImage` (`chmod +x`, then run; updates itself) or the `.deb` (`sudo apt install ./Nebula-*.deb`).
-
-## Run, test and build
+## For developers: run, test and build
 
 ```powershell
 npm ci

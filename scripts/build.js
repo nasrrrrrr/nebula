@@ -81,9 +81,12 @@ async function main() {
     console.warn('! No update feed: this build will not check for updates.');
   }
 
+  // Keys come from GitHub secrets in CI and only ever live inside the build.
   const tmdbKey = process.env.NEBULA_TMDB_KEY?.trim();
-  if (tmdbKey) fs.writeFileSync(CONFIG_FILE, JSON.stringify({ tmdbKey }));
-  else console.warn('! No NEBULA_TMDB_KEY: users add their own TMDB key in Settings.');
+  const groqKey = process.env.NEBULA_GROQ_KEY?.trim();
+  if (tmdbKey || groqKey) fs.writeFileSync(CONFIG_FILE, JSON.stringify({ ...(tmdbKey ? { tmdbKey } : {}), ...(groqKey ? { groqKey } : {}) }));
+  if (!tmdbKey) console.warn('! No NEBULA_TMDB_KEY: users add their own TMDB key in Settings.');
+  if (!groqKey) console.warn('! No NEBULA_GROQ_KEY: AI search uses the local matcher unless a key is set in Settings.');
 
   try {
     await build({ targets: PLATFORMS[platform](), publish: 'never', config });

@@ -1,6 +1,15 @@
 'use strict';
 
 const releases = {
+  '2.8.0': [
+    'Movies and Series show every title in one long list, with dropdowns for genre, year, streaming service, rating and order. After one Load more, it keeps loading as you scroll.',
+    'The billboard plays the trailer after two seconds, with a sound button.',
+    'While watching, CineSrc is in charge of full screen, volume and quality. Nebula only adds Back, and Episodes for series.',
+    'One My list: the sidebar opens the same list as the Watch screen, and titles from the old list move over.',
+    'Continue watching only shows films you have watched at least 15% of, with clearer cards.',
+    'AI search works out of the box.',
+    'Kids profiles: a new logo and one calm colour scheme everywhere. The profile editor no longer flashes when you switch Kids on or off.'
+  ],
   '2.7.2': [
     'Nebula checks for updates when it opens and every hour after that.',
     'Updates install by themselves: straight away when nothing is playing, or as soon as your film stops. Nebula reopens on the new version.',

@@ -166,8 +166,6 @@ body.shell .trailer { z-index: 94; }
 .tile .poster::after { display: none; }
 
 /* Kids profiles: a brighter shell around the kids Watch screen. */
-body.kids-profile .shell-side { background: linear-gradient(180deg, #1c2270, #0b1030); border-right-color: rgba(255, 255, 255, 0.08); }
-body.kids-profile .m-pill { background: rgba(255, 210, 63, 0.9); }
 body.kids-profile .shell-side .shell-nav button.active { color: #1a1300; }
 
 /* ================================================== profile photo crop */
@@ -198,15 +196,31 @@ body.kids-profile .shell-side .shell-nav button.active { color: #1a1300; }
 /* The old Home page never shows: Watch opens over it. */
 body.shell #view > .page.home { visibility: hidden; }
 
-/* Kids profiles: one palette (warm yellow on deep blue) instead of the app accent. */
+body.kids-profile .kids-tag { background: rgba(255, 207, 51, 0.16); color: #ffcf33; }
+
+
+/* Profile editor: no entrance animation when it only redraws. */
+.settled, .settled *, .pedit-card.settled, .pedit-card.settled * { animation: none !important; }
+
+/* ================================================================ kids
+ * One calm palette: indigo night sky, sunny yellow, soft pink. Nebula and the
+ * Watch screen share the same background so nothing jumps between them. */
 body.kids-profile {
-  --accent: #ffd23f;
-  --accent-ink: #1a1300;
-  --bg: #0b1030;
-  --surface: #141a45;
-  --surface-2: #1b2257;
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  --accent: #ffcf33;
+  --accent-ink: #1d1600;
+  --bg: #12164f;
+  --surface: #1b2066;
+  --surface-2: #232a7a;
+  --text: #ffffff;
+  --muted: #c4c8f5;
+  --faint: #9aa0e0;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, #1d2270 0%, #12164f 55%, #0d1040 100%) fixed;
 }
-body.kids-profile .kids-tag { background: rgba(255, 210, 63, 0.16); color: #ffd23f; }
-body.kids-profile .shell-side .shell-nav button:hover { background: rgba(255, 255, 255, 0.08); }
+body.kids-profile .shell-side { background: rgba(18, 22, 79, 0.92); border-right-color: rgba(255, 255, 255, 0.08); }
+body.kids-profile .shell-side .shell-mark img { width: 34px; height: 34px; border-radius: 10px; }
+body.kids-profile .m-pill { background: #ffcf33; }
+body.kids-profile .shell-side .shell-nav button.active { color: #1d1600; }
+body.kids-profile .shell-side .shell-nav button:hover:not(.active) { background: rgba(255, 255, 255, 0.08); color: #fff; }
+body.kids-profile .shell-bar .shell-win { background: rgba(18, 22, 79, 0.5); }

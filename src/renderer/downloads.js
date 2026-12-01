@@ -203,7 +203,7 @@ function preferencesHtml() {
     ${switchRow('Open in Watch', 'Start Nebula on the watch screen instead of your library.', 'startInWatch', true)}
     ${switchRow('Continue watching online', 'Show titles you started in the online player.', 'homeOnlineRail', true)}
     <h3 class="set-h3">AI</h3>
-    ${aiKeyRow('groq', 'Groq API key', 'Optional. Fast AI picks for mood search and More like this. Get a free key at console.groq.com. The key stays on this computer.', p.groqKey, 'gsk_…')}
+    ${aiKeyRow('groq', 'Groq API key', 'AI search is built in. Add your own Groq key only if you want to use your own account. It stays on this computer.', p.groqKey, 'gsk_…')}
     ${aiKeyRow('anthropic', 'Claude API key', 'Optional. Used instead of Groq when both are set. Without a key, Nebula matches plots and moods on this computer.', p.anthropicKey, 'sk-ant-…')}
   </section>`;
 }

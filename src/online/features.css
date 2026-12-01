@@ -315,14 +315,19 @@ body.theater .cinema .stage iframe { width: 100%; height: 100%; }
 /* ================================================================= kids
  * A brighter, rounder room just for kids. */
 body.kids {
-  --bg: #0b1030;
-  --bg-2: #141a45;
-  --accent: #ffd23f;
-  --ink: #1a1300;
+  --bg: #12164f;
+  --bg-2: #1b2066;
+  --accent: #ffcf33;
+  --ink: #1d1600;
+  --text: #ffffff;
+  --soft: #c4c8f5;
+  --dim: #9aa0e0;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-2: rgba(255, 255, 255, 0.18);
   --amb: rgb(90, 110, 255);
-  background: radial-gradient(120% 80% at 50% -10%, #2a2f8f 0%, #0b1030 60%) fixed;
+  background: linear-gradient(180deg, #1d2270 0%, #12164f 55%, #0d1040 100%) fixed;
 }
-body.kids::before { background: radial-gradient(60% 50% at 85% 10%, rgba(255, 120, 200, 0.28), transparent 70%), radial-gradient(50% 50% at 10% 90%, rgba(80, 220, 255, 0.22), transparent 70%); }
+body.kids::before { background: radial-gradient(60% 45% at 85% 0%, rgba(255, 143, 177, 0.16), transparent 70%), radial-gradient(50% 45% at 5% 100%, rgba(127, 227, 255, 0.12), transparent 70%); }
 body.kids .bar .tabs { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); }
 body.kids .bar .tabs::before {
   content: "Kids";
@@ -330,22 +335,22 @@ body.kids .bar .tabs::before {
   margin: 0 6px 0 4px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffd23f;
+  background: rgba(255, 207, 51, 0.14);
+  color: #ffcf33;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-body.kids .tab-ink { background: rgba(255, 210, 63, 0.95); }
-body.kids .tabs button.active { color: #1a1300; text-shadow: none; }
+body.kids .tab-ink { background: #ffcf33; }
+body.kids .tabs button.active { color: #1d1600; text-shadow: none; }
 body.kids h1, body.kids h2, body.kids .rail-head h2 { font-weight: 800; letter-spacing: -0.01em; }
 body.kids .card .art { border-radius: 20px; border: 3px solid rgba(255, 255, 255, 0.12); }
-body.kids .card:hover .art { transform: translateY(-8px) rotate(-1.2deg) scale(1.04); border-color: #ffd23f; box-shadow: 0 24px 50px -20px rgba(255, 210, 63, 0.6); }
+body.kids .card:hover .art { transform: translateY(-8px) rotate(-1.2deg) scale(1.04); border-color: #ffcf33; box-shadow: 0 24px 50px -20px rgba(255, 207, 51, 0.45); }
 body.kids .card strong { font-size: 14px; font-weight: 700; }
 body.kids .btn { border-radius: 999px; font-weight: 800; }
-body.kids .btn.primary { background: linear-gradient(135deg, #ffd23f, #ffb000); color: #1a1300; }
+body.kids .btn.primary { background: #ffcf33; color: #1d1600; }
 body.kids .hero { border-radius: 0 0 36px 36px; }
-body.kids .season-tabs button.active, body.kids .genre-chips button.active, body.kids .kind-chips button.active { background: #ffd23f; color: #1a1300; border-color: #ffd23f; }
+body.kids .season-tabs button.active, body.kids .genre-chips button.active, body.kids .kind-chips button.active { background: #ffcf33; color: #1d1600; border-color: #ffcf33; }
 
 /* Entrance animations leave nothing behind once they finish: a leftover
  * transform or filter would make full-window layers (the video, the drawer,
@@ -358,5 +363,119 @@ body.theater .bar { display: none; }
 
 /* Kids: the shell around the Watch screen uses the same deep blue. */
 body.kids .bar .tabs { background: rgba(11, 16, 48, 0.55); }
-body.kids .rail-nav .rail-arrow:hover { background: #ffd23f; color: #1a1300; }
-body.kids .list-btn.on { background: #ffd23f; color: #1a1300; border-color: #ffd23f; }
+body.kids .rail-nav .rail-arrow:hover { background: #ffcf33; color: #1d1600; }
+body.kids .list-btn.on { background: #ffcf33; color: #1d1600; border-color: #ffcf33; }
+
+/* ================================================================== 2.8 */
+
+/* Movies and Series: one long list with dropdown filters. */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 4px 0 22px; }
+.filter { display: grid; gap: 5px; }
+.filter span { font-size: 11.5px; font-weight: 600; color: var(--dim); padding-left: 4px; }
+.filter select {
+  appearance: none;
+  height: 38px;
+  min-width: 150px;
+  padding: 0 36px 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  color: var(--text);
+  font: 600 13.5px/1 inherit;
+  background: rgba(255, 255, 255, 0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b4b9' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.filter select:hover { border-color: rgba(255, 255, 255, 0.3); background-color: rgba(255, 255, 255, 0.08); }
+.filter select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.filter select option { background: #111116; color: #f5f5f5; }
+.filter-clear { height: 38px; padding: 0 16px; border-radius: 12px; border: 0; background: none; color: var(--soft); font-weight: 600; }
+.filter-clear:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+#browse:has(#hero[hidden]) .shelf-head h2 { font-size: 30px; font-weight: 750; letter-spacing: -0.03em; }
+
+/* Continue watching cards. */
+.card.cw .art { border-radius: 14px; }
+.card.cw .cw-copy { bottom: 18px; }
+.card.cw .cw-copy strong { font-size: 15.5px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8); }
+.card.cw .bar { height: 4px; }
+.cw-resume {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #000;
+  background: rgba(255, 255, 255, 0.92);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.25s, transform 0.4s var(--spring);
+}
+.cw-resume svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.card.cw:hover .cw-resume { opacity: 1; transform: none; }
+.card.cw .play { display: none; }
+
+/* Billboard trailer preview. */
+.hero-video {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  border: 0;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s var(--ease);
+}
+.hero-video.on { opacity: 1; }
+.hero.previewing .hero-copy .plot { opacity: 0; max-height: 0; margin: 0; transition: opacity 0.6s, max-height 0.8s var(--ease), margin 0.8s; overflow: hidden; }
+.hero-sound {
+  position: absolute;
+  right: clamp(20px, 4vw, 56px);
+  bottom: clamp(28px, 5vh, 54px);
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  backdrop-filter: blur(10px);
+  transition: background-color 0.2s, transform 0.4s var(--spring);
+}
+.hero-sound:hover { background: rgba(255, 255, 255, 0.18); transform: scale(1.06); }
+.hero-sound svg { width: 20px; height: 20px; }
+
+/* Watching: CineSrc owns the video. Only Back (and Episodes for series) sit on top. */
+body.theater .cinema-top {
+  opacity: 1;
+  transform: none;
+  padding: 14px 18px;
+  background: none;
+  pointer-events: none;
+  justify-content: flex-start;
+}
+body.theater .cinema-top > * { pointer-events: auto; }
+body.theater .cinema-top .now-playing, body.theater .cinema-top .badges { opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+body.theater.peek .cinema-top .now-playing { opacity: 1; }
+body.theater .cinema-top .top-actions { margin-left: 8px; order: 2; }
+body.theater .cinema-top .back { order: 1; }
+body.theater .cinema-top .back, body.theater .cinema-top #epBtn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  opacity: 0.55;
+  transition: opacity 0.25s, background-color 0.2s, transform 0.4s var(--spring);
+}
+body.theater .cinema-top .back:hover, body.theater .cinema-top #epBtn:hover { opacity: 1; background: rgba(0, 0, 0, 0.7); transform: scale(1.05); }
+body.theater.peek .cinema-top .back, body.theater.peek .cinema-top #epBtn { opacity: 1; }

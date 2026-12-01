@@ -214,7 +214,6 @@ function soundMotionHtml() {
     ${switchRow('Interface sounds', 'Soft clicks and swishes as you move around Nebula.', 'uiSounds', true)}
     ${switchRow('Intro animation', 'Play the Nebula intro when the app starts.', 'introAnimation', true)}
     ${switchRow('Intro sound', 'Play a sound with the intro.', 'introSound', true)}
-    ${switchRow('Play films full screen', 'Pressing Play goes full screen. Press Esc to keep watching in the window.', 'playFullscreen', true)}
   </section>`;
 }
 
@@ -367,7 +366,12 @@ const renderBeforeExtras = render;
 render = function renderWithExtras() {
   renderBeforeExtras();
   try {
-    document.body.classList.toggle('kids-profile', Boolean(activeProfile()?.kids));
+    const kidsNow = Boolean(activeProfile()?.kids);
+    document.body.classList.toggle('kids-profile', kidsNow);
+    // Kids get their own colourful logo in the sidebar.
+    const mark = document.querySelector('.shell-side .shell-mark img');
+    const logo = kidsNow ? '../../assets/logo-kids.svg' : '../../assets/icon.png';
+    if (mark && !mark.src.endsWith(logo.replace('../..', ''))) mark.src = logo;
     // The old Home page is gone: Watch is home. Anything that lands on
     // "home" (a profile switch, unlocking, going back) opens Watch instead.
     if (ui.view === 'home' && !ui.query.trim() && !ui.detail && !document.getElementById('splash')
@@ -514,3 +518,62 @@ function installWhenIdle(status) {
 }
 api.updates.onChange(installWhenIdle);
 api.updates.get().then((r) => installWhenIdle(r?.status)).catch(() => {});
+
+/* ============================================================== My list
+ * One list: the sidebar's My list opens the Watch screen on its My list tab. */
+function openWatchTab(tab) {
+  const post = (frame) => frame?.contentWindow?.postMessage({ type: 'online-tab', tab }, '*');
+  const frame = document.querySelector('#online iframe');
+  if (frame && !document.getElementById('online').hidden) return post(frame);
+  openOnline();
+  // Wait for the new Watch frame to load, then switch its tab.
+  const started = Date.now();
+  (function waitFrame() {
+    const f = document.querySelector('#online iframe');
+    if (f && f.dataset.tabHooked !== '1') {
+      f.dataset.tabHooked = '1';
+      f.addEventListener('load', () => setTimeout(() => post(f), 600), { once: true });
+      return;
+    }
+    if (Date.now() - started < 4000) setTimeout(waitFrame, 50);
+  })();
+}
+document.addEventListener('click', (event) => {
+  const b = event.target.closest('[data-act="shell-go"][data-view="watchlist"]');
+  if (!b) return;
+  event.preventDefault();
+  event.stopPropagation();
+  sound.play('tick');
+  openWatchTab('continue');
+}, true);
+
+// Titles saved in Nebula's old list move into the Watch screen's My list once per profile.
+const openOnlineBeforeMerge = openOnline;
+openOnline = async function openOnlineAndMerge(...args) {
+  const result = await openOnlineBeforeMerge(...args);
+  const pid = state?.activeProfileId;
+  const old = (state?.watchlist || []).map((id) => /^tmdb:(movie|tv):(\d+)$/.exec(String(id))).filter(Boolean).map((m) => ({ media: m[1], id: m[2] }));
+  if (pid && old.length && !state.prefs.listMerged?.[pid]) {
+    const frame = document.querySelector('#online iframe');
+    frame?.addEventListener('load', () => setTimeout(() => {
+      frame.contentWindow?.postMessage({ type: 'online-merge-list', items: old }, '*');
+      state.prefs = { ...state.prefs, listMerged: { ...(state.prefs.listMerged || {}), [pid]: true } };
+      persist();
+    }, 1500), { once: true });
+  }
+  return result;
+};
+
+/* The profile editor redraws when a switch or avatar changes; only its first
+ * opening animates, so toggling "Kids profile" doesn't flash the whole card. */
+const renderProfileEditorBase = renderProfileEditor;
+renderProfileEditor = function renderProfileEditorSteady(...args) {
+  const wasOpen = Boolean(document.querySelector('.pedit-card'));
+  const result = renderProfileEditorBase(...args);
+  const card = document.querySelector('.pedit-card');
+  if (wasOpen && card) {
+    card.classList.add('settled');
+    card.parentElement?.classList.add('settled');
+  }
+  return result;
+};

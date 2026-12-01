@@ -84,9 +84,12 @@ const DEFAULT_STATE = {
 
 // Release builds carry a TMDB key (scripts/build.js, from a GitHub secret), so
 // nobody has to make their own. A key set in Settings still wins.
-const BUILT_IN_TMDB_KEY = (() => {
-  try { return String(require('./build-config.json').tmdbKey || '').trim(); } catch { return ''; }
+const BUILD_CONFIG = (() => {
+  try { return require('./build-config.json'); } catch { return {}; }
 })();
+const BUILT_IN_TMDB_KEY = String(BUILD_CONFIG.tmdbKey || '').trim();
+// AI search works out of the box with the app's Groq key; a key in Settings wins.
+const BUILT_IN_GROQ_KEY = String(BUILD_CONFIG.groqKey || '').trim();
 
 const statePath = () => path.join(app.getPath('userData'), 'nebula.json');
 
@@ -852,7 +855,7 @@ ipcMain.handle('online:url', async () => {
 const { handle: handleOnline } = require('./server/routes');
 // Claude picks use the key from Settings → Preferences → AI (or ANTHROPIC_API_KEY).
 require('./ai').setKeyProvider(() => readState().prefs.anthropicKey || process.env.ANTHROPIC_API_KEY || '');
-require('./ai').setGroqKeyProvider(() => readState().prefs.groqKey || process.env.GROQ_API_KEY || '');
+require('./ai').setGroqKeyProvider(() => readState().prefs.groqKey || process.env.GROQ_API_KEY || BUILT_IN_GROQ_KEY);
 // Watch screen shelves (genres, streaming originals) come from TMDB discover.
 require('./server/discover').configure((route, params) => tmdbRequest(route, params), app.getLocaleCountryCode?.() || 'US');
 ipcMain.handle('online:get', async (_event, route) => {

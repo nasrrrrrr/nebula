@@ -57,6 +57,7 @@
           </div>
         </div>
         <div class="hero-dots" id="heroDots"></div>
+        <button class="hero-sound" id="heroSound" type="button" hidden aria-label="Sound on"></button>
         <button class="hero-nav prev" id="heroPrev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg></button>
         <button class="hero-nav next" id="heroNextSlide" type="button" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg></button>
       </div>
@@ -71,7 +72,7 @@
           <button type="button" data-window="month">This month</button>
         </div>
       </div>
-      <div class="genre-chips tab-genres" id="tabGenres" role="tablist" aria-label="Genres" hidden></div>
+      <div class="filter-bar" id="tabGenres" aria-label="Filters" hidden></div>
       <p class="status" id="catalogStatus" role="status"></p>
       <div class="cards" id="cards"></div>
       <div class="more"><button class="btn glass" id="more" type="button" hidden>Load more</button></div>
@@ -174,7 +175,6 @@
           </div>
           <div class="badges" id="badges"></div>
           <div class="top-actions">
-            <button class="ctl screen-mode" id="screenMode" type="button" title="Full screen (F)"></button>
             <button class="chip" id="qualityBtn" type="button" title="Quality and source">Auto</button>
             <button class="chip" id="ccBtn" type="button" hidden>CC</button>
             <button class="ctl" id="epBtn" type="button" title="Episodes" aria-label="Episodes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button>
@@ -183,7 +183,6 @@
         </header>
 
         <div class="stage" id="stage">
-          <div class="wake" id="wake" aria-hidden="true"></div>
           <iframe id="screen" title="Video player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; screen-wake-lock" allowfullscreen referrerpolicy="origin"></iframe>
           <div class="stage-veil" id="veil">
             <div class="spinner" aria-hidden="true"><i></i><i></i><i></i></div>

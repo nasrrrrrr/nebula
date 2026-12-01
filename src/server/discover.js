@@ -137,6 +137,22 @@ async function discover(media, query) {
       params.with_watch_monetization_types = 'flatrate';
     }
   }
+  // Year range: a decade ("2010" = 2010-2019) or "old" (before 1970).
+  const decade = query.get('decade');
+  if (decade) {
+    const from = decade === 'old' ? '1900-01-01' : `${Number(decade)}-01-01`;
+    const to = decade === 'old' ? '1969-12-31' : `${Number(decade) + 9}-12-31`;
+    if (decade === 'old' || /^(19|20)\d0$/.test(decade)) {
+      params[media === 'tv' ? 'first_air_date.gte' : 'primary_release_date.gte'] = from;
+      params[media === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte'] = to;
+    }
+  }
+  const min = Number(query.get('min'));
+  if (min >= 1 && min <= 9) {
+    params['vote_average.gte'] = min;
+    params['vote_count.gte'] = Math.max(params['vote_count.gte'] || 0, 150);
+  }
+  if (query.get('sort') === 'az') params.sort_by = media === 'tv' ? 'name.asc' : 'title.asc';
   if (query.get('sort') === 'top') {
     params.sort_by = 'vote_average.desc';
     params['vote_count.gte'] = media === 'tv' ? 800 : 2500;

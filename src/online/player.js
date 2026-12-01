@@ -306,6 +306,23 @@
   }
   const forProfile = (list) => (KIDS ? (list || []).filter(kidsSafe) : list || []);
 
+  /* Titles saved in Nebula's old list move into My list once (looked up for titles and posters). */
+  async function mergeOldList(entries) {
+    const todo = entries.filter((e) => e && /^(movie|tv)$/.test(e.media) && /^\d+$/.test(String(e.id)))
+      .filter((e) => !myList().some((y) => sameTitle(y, { media: e.media, tmdb_id: String(e.id) }))).slice(0, 200);
+    const found = [];
+    for (let i = 0; i < todo.length; i += 6) {
+      const batch = await Promise.all(todo.slice(i, i + 6).map((e) => api(`/catalog/meta/${e.media}/${e.id}`)
+        .then((m) => (m && m.title ? { ...m, media: e.media, tmdb_id: m.tmdb_id || String(e.id) } : null)).catch(() => null)));
+      found.push(...batch.filter(Boolean));
+    }
+    if (!found.length) return;
+    const add = found.map((x) => ({ id: x.imdb_id || String(x.tmdb_id), media: x.media, type: x.media, imdb_id: x.imdb_id || null, tmdb_id: x.tmdb_id || null,
+      title: titleOf(x), poster: x.poster || null, backdrops: x.backdrops?.slice(0, 1) || [], year: yearOf(x), genres: x.genres || [], at: Date.now() }));
+    store.set('vidsrc.list', JSON.stringify([...myList(), ...add].slice(0, 300)));
+    if (S.tab === 'continue') loadCatalog(1);
+  }
+
   /* My list: titles saved from a title page or the billboard. */
   const myList = () => store.json('vidsrc.list', []);
   // The same title can arrive with an IMDb ID, a TMDB ID or both.
@@ -368,15 +385,32 @@
     const pct = item.progress && item.duration ? Math.min(100, (item.progress / item.duration) * 100) : 0;
     const left = item.progress && item.duration ? Math.max(0, Math.round((item.duration - item.progress) / 60)) : 0;
     const sub = [item.season ? `S${item.season} · E${item.episode}` : '', left ? `${left} min left` : ''].filter(Boolean).join('  ·  ');
+    if (!wide && !item.poster && (item.imdb_id || item.tmdb_id || item.id)) fillCwArt(k, item);
     return `<button class="card cw" type="button" data-k="${k}" data-play="1" style="--i:${i % 20}">
       <div class="art">${wide ? `<img loading="lazy" decoding="async" src="${esc(img(wide, 'w780'))}" alt="">`
         : item.poster ? `<img class="cw-blur" src="${esc(img(item.poster))}" alt=""><img class="cw-poster" src="${esc(img(item.poster))}" alt="">` : `<span class="ph">${esc(title.slice(0, 1))}</span>`}
+        <span class="cw-resume"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Resume</span>
         <span class="cw-shade"></span>
         <span class="cw-copy"><strong>${esc(title)}</strong><small>${esc(sub || 'Continue')}</small></span>
         <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
         ${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}
       </div>
     </button>`;
+  }
+
+  // Older entries have no landscape picture: fetch it once and update the card.
+  const cwArt = new Map();
+  function fillCwArt(k, item) {
+    const id = item.imdb_id || item.tmdb_id || item.id;
+    if (cwArt.has(id)) return;
+    cwArt.set(id, true);
+    api(`/catalog/meta/${mediaOf(item)}/${encodeURIComponent(id)}`).then((meta) => {
+      const art = meta?.backdrops?.[0];
+      const card = document.querySelector(`.card.cw[data-k="${k}"] .art`);
+      if (!art || !card) return;
+      card.querySelectorAll('img').forEach((i) => i.remove());
+      card.insertAdjacentHTML('afterbegin', `<img src="${esc(img(art, 'w780'))}" alt="">`);
+    }).catch(() => {});
   }
 
   const CHEVRON = (d) => `<svg viewBox="0 0 24 24"><path d="${d === 'next' ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'}" /></svg>`;
@@ -508,6 +542,53 @@
     card.style.setProperty('--my', `${((event.clientY - r.top) / r.height) * 100}%`);
   }, { passive: true });
 
+  /* Movies and Series: dropdowns for genre, decade, streaming service, rating and order. */
+  S.filters = { movie: {}, tv: {} };
+  const filtersFor = (tab) => {
+    const f = S.filters[tab] || {};
+    return Object.fromEntries(Object.entries({ genre: f.genre, decade: f.decade, service: f.service, min: f.min, sort: f.sort || 'popular' }).filter(([, v]) => v));
+  };
+  const SERVICES = [['', 'Any service'], ['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['apple', 'Apple TV+'], ['max', 'Max'], ['paramount', 'Paramount+']];
+  const DECADES = [['', 'Any year'], ['2020', '2020s'], ['2010', '2010s'], ['2000', '2000s'], ['1990', '1990s'], ['1980', '1980s'], ['1970', '1970s'], ['old', 'Before 1970']];
+  const SORTS = [['popular', 'Most popular'], ['top', 'Top rated'], ['new', 'Newest'], ['az', 'A to Z']];
+  const RATINGS = [['', 'Any rating'], ['6', '6+ stars'], ['7', '7+ stars'], ['8', '8+ stars']];
+  async function paintFilters(tab) {
+    const box = $('tabGenres');
+    box.hidden = !['movie', 'tv'].includes(tab);
+    if (box.hidden) return;
+    if (!genreList) genreList = (await api('/discover/genres').catch(() => ({ genres: [] }))).genres || [];
+    const f = S.filters[tab];
+    const select = (key, label, options) => `<label class="filter"><span>${label}</span><select data-filter="${key}">${options.map(([v, t]) => `<option value="${esc(v)}" ${String(f[key] || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    const genres = [['', 'All genres'], ...genreList.filter((g) => g[tab]).map((g) => [g.slug, g.label])];
+    box.innerHTML = select('genre', 'Genre', genres) + select('decade', 'Year', DECADES) + (KIDS ? '' : select('service', 'Service', SERVICES)) + select('min', 'Rating', RATINGS) + select('sort', 'Sort by', SORTS) +
+      (Object.values(f).some(Boolean) ? '<button type="button" class="filter-clear" data-filter-clear>Clear</button>' : '');
+  }
+  $('tabGenres').addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-filter]');
+    if (!sel) return;
+    sfx('tick');
+    S.filters[S.tab][sel.dataset.filter] = sel.value;
+    loadCatalog(1);
+  });
+  $('tabGenres').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-filter-clear]')) return;
+    S.filters[S.tab] = {};
+    loadCatalog(1);
+  });
+
+  // Endless list: after the first "Load more", reaching the bottom loads the next page.
+  let moreObserver = null;
+  function watchForMore() {
+    if (!moreObserver) {
+      moreObserver = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting) || !S.autoMore || S.loadingMore || $('more').hidden) return;
+        S.loadingMore = true;
+        loadCatalog(S.page + 1, true);
+      }, { rootMargin: '700px 0px' });
+      moreObserver.observe($('more'));
+    }
+  }
+
   /* Genre chips under Movies and Series: All, Action, Comedy, Horror, Thriller… */
   let genreList = null;
   async function paintTabGenres(tab) {
@@ -537,6 +618,7 @@
   function setTab(tab) {
     S.tab = tab;
     S.genre = '';
+    S.autoMore = false;
     document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     moveInk();
     S.q = '';
@@ -586,13 +668,9 @@
         const b = filmPage.results || [];
         for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) items.push(a[i]); if (b[i]) items.push(b[i]); }
         pages = Math.max(tvPage.total_pages || 1, filmPage.total_pages || 1);
-      } else if (S.genre || KIDS) {
-        // Movies / Series by genre (TMDB discover); kids always browse their own catalogue.
-        const data = await api(`/discover/${tab}?${new URLSearchParams({ ...(S.genre ? { genre: S.genre } : {}), ...(KIDS ? { kids: '1' } : {}), page })}`);
-        items = (data.results || []).map((x) => ({ ...x, media: tab }));
-        pages = data.total_pages || 1;
-      } else {
-        const data = await api(`/catalog/trending/${tab}?${new URLSearchParams({ time_window: S.window, page })}`);
+      } else if (tab === 'movie' || tab === 'tv') {
+        // Every film or series, filtered with the dropdowns (TMDB discover).
+        const data = await api(`/discover/${tab}?${new URLSearchParams({ ...filtersFor(tab), ...(KIDS ? { kids: '1' } : {}), page })}`);
         items = (data.results || []).map((x) => ({ ...x, media: tab }));
         pages = data.total_pages || 1;
       }
@@ -604,15 +682,15 @@
       S.page = page;
       S.pages = Number(pages) || 1;
       $('gridHead').hidden = false;
-      const genreName = S.genre ? $('tabGenres').querySelector('.active')?.textContent : '';
-      $('shelfTitle').textContent = genreName ? `${genreName} ${tab === 'tv' ? 'series' : 'movies'}`
-        : { movie: 'Trending movies', tv: 'Trending series', anime: 'Anime', upcoming: 'Coming soon', continue: 'My list' }[tab];
-      $('windowChips').hidden = !['movie', 'tv'].includes(tab) || Boolean(S.genre);
-      if (!append) paintTabGenres(tab);
+      $('shelfTitle').textContent = { movie: 'Movies', tv: 'Series', anime: 'Anime', upcoming: 'Coming soon', continue: 'My list' }[tab];
+      $('windowChips').hidden = true;
+      if (!append) paintFilters(tab);
       $('cards').insertAdjacentHTML('beforeend', items.map((x, i) => cardHtml(x, i)).join(''));
       $('more').hidden = tab === 'continue' || page >= S.pages;
-      if (!append && ['movie', 'tv', 'anime'].includes(tab)) setHero(items.filter((x) => x.backdrops?.length).slice(0, 6));
-      else if (!append) $('hero').hidden = true;
+      // Only Home has the billboard; the other tabs open straight on their list.
+      if (!append) { stopHeroPreview(); clearInterval(S.heroTimer); $('hero').hidden = true; }
+      S.loadingMore = false;
+      watchForMore();
       if (!items.length) $('catalogStatus').textContent = tab === 'continue' ? 'Your list is empty. Open a title and choose My list to save it here.' : 'No titles found.';
     } catch (error) {
       if (serial !== S.catalogSerial) return;
@@ -641,8 +719,13 @@
       t = forProfile(kt.results || []);
       soon = forProfile(soon);
     }
-    // The profile's own titles in progress (a kid's list only holds what they could open).
-    const recent = store.json(C.KEYS.recent, []).slice(0, 16);
+    // The profile's own titles in progress. A film counts once 15% of it is watched;
+    // finished titles drop off.
+    const recent = store.json(C.KEYS.recent, []).filter((x) => {
+      const share = x.duration > 0 ? x.progress / x.duration : 0;
+      if (share > 0.95) return false;
+      return mediaOf(x) === 'tv' ? share > 0.02 || !x.duration : share >= 0.15;
+    }).slice(0, 16);
     setHero(unique([...m.slice(0, 4), ...t.slice(0, 3)]).filter((x) => x.backdrops?.length));
     const seen = S.homeSeen;
     unique([...m.slice(0, 4), ...t.slice(0, 3)], new Set()).forEach((x) => seen.add(itemKey(x)));
@@ -771,6 +854,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
     setTimeout(() => { $('heroArt').querySelectorAll('.layer.out').forEach((x) => x.remove()); }, 1400);
     S.heroDir = 1;
+    queueHeroPreview(item);
     const copy = $('hero').querySelector('.hero-copy');
     copy.classList.remove('swap');
     void copy.offsetWidth;
@@ -784,6 +868,68 @@
     $('heroTrailer').hidden = false;
     paintListButtons();
   }
+
+  /* Billboard preview: two seconds on a slide and its trailer starts playing
+   * behind the title, muted. The slideshow waits while it plays. */
+  let previewTimer = 0;
+  let previewResume = 0;
+  function stopHeroPreview() {
+    clearTimeout(previewTimer);
+    clearTimeout(previewResume);
+    $('hero').classList.remove('previewing');
+    $('heroSound').hidden = true;
+    $('heroArt').querySelectorAll('.hero-video').forEach((v) => { v.classList.remove('on'); setTimeout(() => v.remove(), 700); });
+  }
+  function queueHeroPreview(item) {
+    stopHeroPreview();
+    previewTimer = setTimeout(async () => {
+      if ($('hero').hidden || document.body.dataset.view === 'watch' || window.scrollY > 300) return;
+      let url = item.trailer;
+      if (!url) {
+        const id = item.imdb_id || String(item.tmdb_id || item.id);
+        const meta = await api(`/catalog/meta/${mediaOf(item)}/${encodeURIComponent(id)}`).catch(() => null);
+        url = meta?.trailer;
+        if (url) item.trailer = url;
+      }
+      const key = /(?:embed\/|v=|youtu\.be\/)([\w-]{11})/.exec(url || '')?.[1];
+      if (!key || S.heroItems[S.heroIndex] !== item || $('hero').hidden) return;
+      clearInterval(S.heroTimer);
+      const frame = document.createElement('iframe');
+      frame.className = 'hero-video';
+      frame.allow = 'autoplay; encrypted-media';
+      frame.tabIndex = -1;
+      frame.title = 'Trailer preview';
+      frame.src = `https://www.youtube-nocookie.com/embed/${key}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&modestbranding=1&start=6&loop=1&playlist=${key}&enablejsapi=1`;
+      $('heroArt').append(frame);
+      fitHeroVideo(frame);
+      // Fade in once YouTube's own loading screen is past.
+      setTimeout(() => { if (frame.isConnected) { frame.classList.add('on'); $('hero').classList.add('previewing'); $('heroSound').hidden = false; paintHeroSound(true); } }, 1400);
+      // After a while the slideshow carries on.
+      previewResume = setTimeout(() => stepHero(1), 32000);
+    }, 2000);
+  }
+  function fitHeroVideo(frame) {
+    const r = $('hero').getBoundingClientRect();
+    const w = Math.max(r.width, (r.height * 16) / 9) * 1.04;
+    frame.style.width = `${w}px`;
+    frame.style.height = `${(w * 9) / 16}px`;
+  }
+  window.addEventListener('resize', () => $('heroArt').querySelectorAll('.hero-video').forEach(fitHeroVideo));
+  window.addEventListener('scroll', () => { if (window.scrollY > 420 && $('hero').classList.contains('previewing')) { stopHeroPreview(); } }, { passive: true });
+  let heroMuted = true;
+  function paintHeroSound(muted) {
+    heroMuted = muted;
+    $('heroSound').innerHTML = muted
+      ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6" /></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>';
+    $('heroSound').setAttribute('aria-label', muted ? 'Sound on' : 'Sound off');
+  }
+  $('heroSound').onclick = () => {
+    const frame = $('heroArt').querySelector('.hero-video');
+    if (!frame) return;
+    frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: heroMuted ? 'unMute' : 'mute', args: [] }), '*');
+    paintHeroSound(!heroMuted);
+  };
 
   // Prev / next on the billboard; the timer restarts so a slide is never cut short.
   function stepHero(delta) {
@@ -821,7 +967,7 @@
   };
   $('heroNext').onclick = () => openOverview(S.heroItems[S.heroIndex]);
   $('heroPlay').onclick = () => openItem(S.heroItems[S.heroIndex]);
-  $('more').onclick = () => loadCatalog(S.page + 1, true);
+  $('more').onclick = () => { S.autoMore = true; S.loadingMore = true; loadCatalog(S.page + 1, true); };
   $('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { stopPlayer(); showView('browse'); $('searchBtn').classList.remove('active'); setTab(b.dataset.tab); } };
   $('windowChips').onclick = (e) => {
     const b = e.target.closest('[data-window]');
@@ -1204,7 +1350,7 @@
     if (document.body.classList.contains('theater') === on) return;
     document.body.classList.toggle('theater', on);
     if (window.parent !== window) window.parent.postMessage({ type: 'online-cinema', on }, '*');
-    if (on) { peekChrome(); $('wake').classList.remove('away'); }
+    if (on) peekChrome();
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   let peekTimer = 0;
@@ -1215,54 +1361,11 @@
   }
   document.addEventListener('mousemove', (e) => { if (document.body.classList.contains('theater') && e.clientY < 140) peekChrome(); }, { passive: true });
   document.addEventListener('fullscreenchange', () => document.body.classList.toggle('full', Boolean(document.fullscreenElement)));
-  const wantsFullscreen = () => query.get('fullscreen') !== '0';
-
-  /* Mouse moves over the video go to CineSrc, not to us. An invisible layer
-   * over the video catches the first move, shows the bar, then steps aside so
-   * clicks reach CineSrc's own controls; it comes back after a few seconds. */
-  let wakeTimer = 0;
-  function wake() {
-    peekChrome();
-    const layer = $('wake');
-    layer.classList.add('away');
-    clearTimeout(wakeTimer);
-    wakeTimer = setTimeout(() => layer.classList.remove('away'), 2600);
-  }
-  $('wake').addEventListener('pointermove', wake, { passive: true });
-  $('wake').addEventListener('pointerdown', (e) => {
-    // A click that lands on the layer still plays / pauses, like on the video.
-    e.preventDefault();
-    wake();
-    send(S.playing ? 'pause' : 'play');
-  });
-
-  function paintScreenMode() {
-    const full = Boolean(document.fullscreenElement);
-    const b = $('screenMode');
-    b.title = full ? 'Watch in the window (Esc)' : 'Full screen (F)';
-    b.setAttribute('aria-label', b.title);
-    b.innerHTML = full
-      ? '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg><span>Window</span>'
-      : '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg><span>Full screen</span>';
-  }
-  function toggleScreenMode() {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  }
-  $('screenMode').onclick = () => { sfx('tick'); toggleScreenMode(); };
-  document.addEventListener('fullscreenchange', paintScreenMode);
-  document.addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.altKey && document.body.classList.contains('theater') && !e.target.closest?.('input, textarea')) toggleScreenMode();
-  });
-  paintScreenMode();
-
   async function openTitle({ type, id, season = null, episode = null }) {
     if (!C.idKind(id)) return toast('Use an IMDb ID (tt…) or a numeric TMDB ID.', 'bad');
     if (KIDS && S.overviewItem && !kidsSafe(S.overviewItem)) return toast('That title is not available on a kids profile.', 'info');
-    // Only a click may go full screen (not a title restored at start-up).
-    if (wantsFullscreen() && navigator.userActivation?.isActive && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-    }
+    // CineSrc is the player: it handles full screen, volume and quality itself.
+    stopHeroPreview();
     sfx('play');
     S.type = type === 'tv' ? 'tv' : 'movie';
     S.id = String(id);
@@ -1667,6 +1770,12 @@
     if (event.source === parent && event.data?.type === 'online-state') return applyParentState(event.data.settings);
     // Nebula tools (sleep timer) can pause playback through the wrapper.
     if (event.source === parent && event.data?.type === 'online-control' && ['pause', 'play', 'mute', 'unmute'].includes(event.data.action)) return send(event.data.action);
+    if (event.source === parent && event.data?.type === 'online-merge-list' && Array.isArray(event.data.items)) return void mergeOldList(event.data.items);
+    if (event.source === parent && event.data?.type === 'online-tab' && ['home', 'movie', 'tv', 'anime', 'continue'].includes(event.data.tab)) {
+      stopPlayer();
+      showView('browse');
+      return setTab(event.data.tab);
+    }
     if (event.source !== $('screen').contentWindow) return;
     let msg = event.data;
     if (msg && typeof msg.type === 'string' && msg.type.startsWith('cinesrc:')) msg = cineEvent(msg);

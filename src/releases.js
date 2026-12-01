@@ -1,6 +1,11 @@
 'use strict';
 
 const releases = {
+  '2.2.1': [
+    'A cleaner watch screen: the video fills the window with one control bar.',
+    'Subtitles, quality, episodes and settings open in a slide-out drawer.',
+    'Smoother scrolling throughout.'
+  ],
   '2.2.0': [
     'Watch online: a full player for movies and shows with VidSrc and 2Embed, trending, search and new episodes.',
     'Subtitle control: a default-language priority list and your own .vtt or .srt files.',

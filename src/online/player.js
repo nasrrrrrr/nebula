@@ -385,10 +385,11 @@
     const pct = item.progress && item.duration ? Math.min(100, (item.progress / item.duration) * 100) : 0;
     const left = item.progress && item.duration ? Math.max(0, Math.round((item.duration - item.progress) / 60)) : 0;
     const sub = [item.season ? `S${item.season} · E${item.episode}` : '', left ? `${left} min left` : ''].filter(Boolean).join('  ·  ');
-    if (!wide && !item.poster && (item.imdb_id || item.tmdb_id || item.id)) fillCwArt(k, item);
+    // No wide picture saved yet (entries from older versions): fetch it once.
+    if (!wide && (item.imdb_id || item.tmdb_id || item.id)) fillCwArt(k, item);
     return `<button class="card cw" type="button" data-k="${k}" data-play="1" style="--i:${i % 20}">
       <div class="art">${wide ? `<img loading="lazy" decoding="async" src="${esc(img(wide, 'w780'))}" alt="">`
-        : item.poster ? `<img class="cw-blur" src="${esc(img(item.poster))}" alt=""><img class="cw-poster" src="${esc(img(item.poster))}" alt="">` : `<span class="ph">${esc(title.slice(0, 1))}</span>`}
+        : item.poster ? `<img class="cw-blur" src="${esc(img(item.poster))}" alt="">` : `<span class="ph">${esc(title.slice(0, 1))}</span>`}
         <span class="cw-resume"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Resume</span>
         <span class="cw-shade"></span>
         <span class="cw-copy"><strong>${esc(title)}</strong><small>${esc(sub || 'Continue')}</small></span>
@@ -406,10 +407,24 @@
     cwArt.set(id, true);
     api(`/catalog/meta/${mediaOf(item)}/${encodeURIComponent(id)}`).then((meta) => {
       const art = meta?.backdrops?.[0];
+      if (!art) return;
+      // Remember it, so the card has its picture straight away next time.
+      const list = store.json(C.KEYS.recent, []);
+      const entry = list.find((x) => x.id === item.id && x.type === item.type);
+      if (entry && !entry.backdrop) {
+        entry.backdrop = art;
+        store.set(C.KEYS.recent, JSON.stringify(list));
+      }
       const card = document.querySelector(`.card.cw[data-k="${k}"] .art`);
-      if (!art || !card) return;
-      card.querySelectorAll('img').forEach((i) => i.remove());
-      card.insertAdjacentHTML('afterbegin', `<img src="${esc(img(art, 'w780'))}" alt="">`);
+      if (!card) return;
+      const pic = new Image();
+      pic.alt = '';
+      pic.className = 'cw-wide';
+      pic.onload = () => {
+        card.querySelectorAll('img').forEach((i) => i.remove());
+        card.prepend(pic);
+      };
+      pic.src = img(art, 'w780');
     }).catch(() => {});
   }
 
@@ -1557,12 +1572,24 @@
     setDeckEnabled(false, remote()
       ? 'Press play in the video to unlock these controls.'
       : '2Embed uses its own on-screen controls. Switch source to VidSrc for these controls.');
+    // Saved progress: ask first, full screen, before the film starts.
+    // Continue is chosen by itself after a 3-second countdown.
+    if (resumed) {
+      unveil();
+      const choice = await askResume(resumed, data);
+      if (serial !== S.serial) return;
+      if (choice === 'restart') {
+        store.set(currentKey(), '');
+        const url = new URL(data.embed_url);
+        url.searchParams.delete('t');
+        url.searchParams.delete('startAt');
+        data.embed_url = url.href;
+        S.progress = 0;
+      }
+    }
     S.origin = new URL(data.embed_url).origin;
     const frame = $('screen');
     frame.src = data.embed_url;
-    if (resumed) {
-      toast(`Continuing from ${C.clock(resumed)}`, 'info', [{ label: 'Start over', run: () => { store.set(currentKey(), ''); load({ startAt: 0 }); } }]);
-    }
     clearTimeout(S.loadTimer);
     S.loadTimer = setTimeout(() => {
       if (serial !== S.serial) return;
@@ -1573,6 +1600,8 @@
       ], true);
     }, 20000);
     frame.onload = () => {
+      // Keyboard focus goes straight to CineSrc (space, arrows work at once).
+      setTimeout(() => { try { frame.focus(); } catch { /* fine */ } }, 300);
       if (serial !== S.serial) return;
       clearTimeout(S.loadTimer);
       unveil();
@@ -1667,6 +1696,41 @@
   }
 
   /* -------------------------------------------------------------- resume */
+
+  /* The resume question: a full-screen card over the film's backdrop.
+   * Resolves to 'continue' (also after the countdown) or 'restart'. */
+  function askResume(seconds, data) {
+    const box = $('resumeAsk');
+    const art = img(S.info?.backdrops?.[0] || S.info?.backdrop || S.overviewItem?.backdrops?.[0] || '', 'w1280');
+    const total = Number(S.info?.runtime) * 60 || 0;
+    $('resumeArt').style.backgroundImage = art ? `url("${art.replace(/"/g, '')}")` : '';
+    $('resumeTitle').textContent = S.type === 'tv' && S.season ? `${titleOf(S.info || {})} · S${S.season} E${S.episode}` : titleOf(S.info || data || {});
+    $('resumeWhere').textContent = total ? `You stopped at ${C.clock(seconds)} of ${C.clock(total)}` : `You stopped at ${C.clock(seconds)}`;
+    $('resumeBar').style.width = total ? `${Math.min(100, (seconds / total) * 100)}%` : '0%';
+    box.hidden = false;
+    box.classList.remove('counting');
+    void box.offsetWidth;
+    box.classList.add('counting');
+    $('resumeGo').focus();
+    return new Promise((resolve) => {
+      let left = 3;
+      $('resumeCount').textContent = String(left);
+      const tick = setInterval(() => {
+        left -= 1;
+        $('resumeCount').textContent = String(Math.max(left, 0));
+        if (left <= 0) done('continue');
+      }, 1000);
+      function done(choice) {
+        clearInterval(tick);
+        box.hidden = true;
+        $('resumeGo').onclick = $('resumeRestart').onclick = null;
+        sfx(choice === 'restart' ? 'tick' : 'play');
+        resolve(choice);
+      }
+      $('resumeGo').onclick = () => done('continue');
+      $('resumeRestart').onclick = () => done('restart');
+    });
+  }
 
   function showResume(seconds) {
     $('resumeAt').textContent = C.clock(seconds);

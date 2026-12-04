@@ -189,6 +189,21 @@
             <p id="veilText">Loading player…</p>
             <div class="row" id="veilActions"></div>
           </div>
+          <div class="resume-ask" id="resumeAsk" hidden>
+            <div class="resume-art" id="resumeArt" aria-hidden="true"></div>
+            <div class="resume-card" role="dialog" aria-labelledby="resumeTitle">
+              <p class="resume-kicker">Continue watching</p>
+              <h2 id="resumeTitle"></h2>
+              <p class="resume-where" id="resumeWhere"></p>
+              <div class="resume-track"><i id="resumeBar"></i></div>
+              <div class="resume-actions">
+                <button class="btn primary resume-go" id="resumeGo" type="button">
+                  <span class="resume-ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /></svg><b id="resumeCount">3</b></span>Continue
+                </button>
+                <button class="btn glass" id="resumeRestart" type="button"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>Start over</button>
+              </div>
+            </div>
+          </div>
           <div class="resume" id="resume" hidden>
             <span>Resume from <b id="resumeAt">0:00</b></span>
             <button class="btn primary sm" id="resumeYes" type="button">Resume</button>

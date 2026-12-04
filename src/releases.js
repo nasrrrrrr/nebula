@@ -1,6 +1,11 @@
 'use strict';
 
 const releases = {
+  '2.9.1': [
+    'Picking up a film? Nebula asks first, full screen: Continue starts by itself after a 3-second countdown, or choose Start over.',
+    'While watching, nothing shows above the video any more, and one click reaches the player.',
+    'Continue watching cards now show proper wide pictures.'
+  ],
   '2.9.0': [
     "Watching: CineSrc's own Back button (on the left, with its controls), and nothing from Nebula covers the video or its buttons.",
     'Nebula remembers the CineSrc server you pick, so a film starts on your chosen server next time.',

@@ -65,13 +65,24 @@ app.whenReady().then(async () => {
     assert.equal(await js("return document.getElementById('statusPill').textContent"), 'playing');
   });
 
-  await check('reopening the movie continues where it left off, with Start over', async () => {
+  await check('reopening asks first (full screen), then continues by itself after 3 seconds', async () => {
     await open('type=movie&id=tt1300854');
+    assert.equal(await js("return !document.getElementById('resumeAsk').hidden"), true);
+    assert.match(await js("return document.getElementById('resumeWhere').textContent"), /2:05/);
+    await sleep(3600);
+    assert.equal(await js("return document.getElementById('resumeAsk').hidden"), true);
     const url = new URL(await src());
     assert.equal(url.searchParams.get('t'), '125');
     assert.equal(url.searchParams.get('continueprompt'), 'false');
-    assert.match(await js("return [...document.querySelectorAll('.toast span')].map((s) => s.textContent).join('|')"), /Continuing from 2:05/);
-    assert.ok(await js("return [...document.querySelectorAll('.toast button')].some((b) => b.textContent === 'Start over')"));
+  });
+
+  await check('Start over on the resume question plays from the beginning', async () => {
+    await js("localStorage.setItem([...Object.keys(localStorage)].find((k) => k.endsWith('progress_tt1300854')) || 'progress_tt1300854', '125')");
+    await open('type=movie&id=tt1300854');
+    await js("document.getElementById('resumeRestart').click()");
+    await sleep(500);
+    const url = new URL(await src());
+    assert.equal(url.searchParams.get('t'), null);
   });
 
   await check('TV: cinesrc:ended shows Up next and rolls S1E10 into S2E1', async () => {

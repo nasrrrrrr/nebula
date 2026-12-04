@@ -564,3 +564,35 @@ body.kids .dd-menu { background: rgba(27, 32, 102, 0.97); }
 /* Billboard title artwork. */
 #heroTitle.has-logo { line-height: 0; }
 .hero-logo { display: block; max-width: min(480px, 70%); max-height: 150px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55)); }
+
+/* Resume question: full screen, before the film starts. */
+.resume-ask { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #000; animation: fade 0.35s var(--ease) both; }
+body.theater .resume-ask { top: 34px; }
+.resume-art { position: absolute; inset: 0; background-size: cover; background-position: center 25%; opacity: 0.45; filter: blur(2px) saturate(1.1); transform: scale(1.04); }
+.resume-ask::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.85) 75%); }
+.resume-card { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; text-align: center; width: min(560px, 90vw); animation: epRise 0.5s var(--ease) both; }
+.resume-kicker { margin: 0; font-size: 13px; font-weight: 650; color: var(--soft); }
+.resume-card h2 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); font-weight: 750; letter-spacing: -0.03em; text-wrap: balance; }
+.resume-where { margin: 0; color: var(--soft); font-size: 14.5px; }
+.resume-track { width: min(360px, 70vw); height: 4px; margin: 6px 0 14px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.resume-track i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.resume-actions { display: flex; gap: 10px; }
+.resume-actions .btn { height: 48px; padding: 0 24px; font-size: 15px; gap: 10px; }
+.resume-actions .btn svg { width: 18px; height: 18px; }
+.resume-ring { position: relative; width: 26px; height: 26px; display: grid; place-items: center; }
+.resume-ring svg { position: absolute; inset: 0; width: 26px !important; height: 26px !important; transform: rotate(-90deg); }
+.resume-ring circle { fill: none; stroke: currentColor; stroke-width: 3; stroke-dasharray: 94.25; stroke-dashoffset: 0; opacity: 0.85; }
+.resume-ask.counting .resume-ring circle { animation: resumeRing 3s linear forwards; }
+.resume-ring b { font-size: 12px; font-weight: 800; }
+@keyframes resumeRing { to { stroke-dashoffset: 94.25; } }
+
+/* Continue watching: the blurred poster only fills in until the wide picture arrives. */
+.card.cw .cw-blur { filter: blur(18px) brightness(0.55) saturate(1.2); transform: scale(1.25); }
+.card.cw .cw-wide { animation: mImg 0.6s var(--ease) both; }
+.card.cw .cw-poster { display: none; }
+
+/* While watching, only the video shows: a solid strip on top for the window
+ * buttons, nothing of the page peeking through behind it. */
+body.theater::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 15; background: #000; }
+body.theater #watch > :not(.cinema), body.theater .cinema > :not(.stage):not(.cinema-top) { visibility: hidden; }
+body.theater main > :not(#watch) { display: none; }
